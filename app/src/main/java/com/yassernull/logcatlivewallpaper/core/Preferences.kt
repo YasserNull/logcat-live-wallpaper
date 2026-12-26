@@ -19,7 +19,10 @@ object Preferences {
     val logRotation: Float = 0f,
     val fontSizeSp: Int = 11,
     val lineSpacingMultiplier: Float = 1.25f,
+    val letterSpacing: Float = 0f,
     val textOpacity: Float = 1.0f,
+    val backgroundDim: Float = 0f,
+    val targetFps: Int = 0,
     val textShadow: Boolean = false,
     val edgeFade: Boolean = true,
     val fadeInLines: Boolean = true,
@@ -88,7 +91,10 @@ object Preferences {
       logRotation = prefs.getFloat("log_rotation", 0f),
       fontSizeSp = prefs.getInt("font_size", 11),
       lineSpacingMultiplier = prefs.getFloat("line_spacing_multiplier", 1.25f).coerceIn(0.9f, 2.2f),
+      letterSpacing = prefs.getFloat("letter_spacing", 0f).coerceIn(-0.05f, 0.25f),
       textOpacity = prefs.getFloat("text_opacity", 1.0f).coerceIn(0.2f, 1.0f),
+      backgroundDim = prefs.getFloat("background_dim", 0f).coerceIn(0f, 0.85f),
+      targetFps = prefs.getInt("target_fps", 0).let { if (it in listOf(0, 30, 60, 90, 120)) it else 0 },
       textShadow = prefs.getBoolean("text_shadow", false),
       edgeFade = prefs.getBoolean("edge_fade", true),
       fadeInLines = prefs.getBoolean("fade_in_lines", true),
@@ -135,7 +141,10 @@ object Preferences {
       .putFloat("log_rotation", settings.logRotation)
       .putInt("font_size", settings.fontSizeSp)
       .putFloat("line_spacing_multiplier", settings.lineSpacingMultiplier)
+      .putFloat("letter_spacing", settings.letterSpacing)
       .putFloat("text_opacity", settings.textOpacity)
+      .putFloat("background_dim", settings.backgroundDim)
+      .putInt("target_fps", settings.targetFps)
       .putBoolean("text_shadow", settings.textShadow)
       .putBoolean("edge_fade", settings.edgeFade)
       .putBoolean("fade_in_lines", settings.fadeInLines)

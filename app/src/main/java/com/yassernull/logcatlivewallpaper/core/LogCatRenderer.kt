@@ -119,12 +119,30 @@ class LogCatRenderer(
       }
     }
 
-    try {
-      bgBitmap = BitmapFactory.decodeFile(path)
-    } catch (_: Throwable) {
-      bgBitmap = null
-    }
+    bgBitmap = decodeSampledBitmap(path)
   }
+
+  private fun decodeSampledBitmap(path: String): Bitmap? = try {
+    val metrics = context.resources.displayMetrics
+    val reqWidth = maxOf(metrics.widthPixels, 1080)
+    val reqHeight = maxOf(metrics.heightPixels, 1920)
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    var inSampleSize = 1
+    if (bounds.outHeight > reqHeight || bounds.outWidth > reqWidth) {
+      val halfHeight = bounds.outHeight / 2
+      val halfWidth = bounds.outWidth / 2
+      while (halfHeight / inSampleSize >= reqHeight && halfWidth / inSampleSize >= reqWidth) {
+        inSampleSize *= 2
+      }
+    }
+    val decodeOptions = BitmapFactory.Options().apply { this.inSampleSize = inSampleSize }
+    BitmapFactory.decodeFile(path, decodeOptions)
+  } catch (_: Throwable) {
+    null
+  }
+
+  fun hasAnimatedBackground(): Boolean = animatedDrawable is Animatable || movie != null
 
   private fun releaseBackground() {
     (animatedDrawable as? Animatable)?.stop()
@@ -200,6 +218,7 @@ class LogCatRenderer(
       lastFontPath = settings.fontPath
     }
     textPaint.textSize = settings.fontSizeSp * context.resources.displayMetrics.density
+    textPaint.letterSpacing = settings.letterSpacing.coerceIn(-0.05f, 0.25f)
     lineHeight = textPaint.textSize * settings.lineSpacingMultiplier.coerceIn(0.9f, 2.2f)
 
     if (settings.textShadow) {
@@ -492,6 +511,12 @@ class LogCatRenderer(
         lastBgPath = ""
       }
       bgPaint.color = parsedBackgroundColor
+      canvas.drawRect(0f, 0f, w, h, bgPaint)
+    }
+
+    val dim = settings.backgroundDim.coerceIn(0f, 0.85f)
+    if (dim > 0.005f) {
+      bgPaint.color = Color.argb((dim * 255f).toInt().coerceIn(0, 220), 0, 0, 0)
       canvas.drawRect(0f, 0f, w, h, bgPaint)
     }
 

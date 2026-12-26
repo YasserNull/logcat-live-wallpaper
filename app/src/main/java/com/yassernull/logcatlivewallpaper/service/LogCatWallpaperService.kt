@@ -37,6 +37,8 @@ class LogCatWallpaperService : WallpaperService() {
     @Volatile
     private var lastReaderStartMs = 0L
     private val readerRestartBackoffMs = 2000L
+    private var lastDrawnFrameNanos = 0L
+    private val idleCheckDelayMs = 120L
 
     @Volatile
     private var running = false
@@ -48,19 +50,33 @@ class LogCatWallpaperService : WallpaperService() {
       object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
           if (running && visible) {
+            var needsRedraw = true
             try {
               if (readerThread?.isAlive != true) {
                 startLogcatReader()
               }
+              val targetFps = currentSettings.targetFps
+              if (targetFps > 0 && lastDrawnFrameNanos > 0L) {
+                val minFrameIntervalNanos = 1_000_000_000L / targetFps
+                if (frameTimeNanos - lastDrawnFrameNanos < minFrameIntervalNanos) {
+                  return
+                }
+              }
+              lastDrawnFrameNanos = frameTimeNanos
               if (currentSettings.wallpaperVideo.isNotEmpty()) {
                 videoOverlayRenderer?.drawFrame(frameTimeNanos)
+                needsRedraw = true
               } else {
-                drawCanvasFrame(frameTimeNanos)
+                needsRedraw = drawCanvasFrame(frameTimeNanos) || renderer.hasAnimatedBackground()
               }
             } catch (_: Exception) {
             } finally {
               if (running && visible) {
-                Choreographer.getInstance().postFrameCallback(this)
+                if (needsRedraw) {
+                  Choreographer.getInstance().postFrameCallback(this)
+                } else {
+                  Choreographer.getInstance().postFrameCallbackDelayed(this, idleCheckDelayMs)
+                }
               }
             }
           }
@@ -106,6 +122,9 @@ class LogCatWallpaperService : WallpaperService() {
       val settings = Preferences.getSettings(this@LogCatWallpaperService)
       currentSettings = settings
       renderer.updateSettings(settings)
+      if (key == "target_fps") {
+        surfaceHolder?.let { updateSurfaceFrameRate(it) }
+      }
       if (key == "wallpaper_video") {
         setupRendererForMode(settings.wallpaperVideo)
         if (visible && running) {
@@ -117,6 +136,10 @@ class LogCatWallpaperService : WallpaperService() {
         stopLogcatReader()
         renderer.clear()
         startLogcatReader(force = true)
+      }
+      if (visible && running) {
+        Choreographer.getInstance().removeFrameCallback(frameCallback)
+        Choreographer.getInstance().postFrameCallback(frameCallback)
       }
     }
 
@@ -202,8 +225,8 @@ class LogCatWallpaperService : WallpaperService() {
       renderer.onSleep()
     }
 
-    private fun drawCanvasFrame(frameTimeNanos: Long) {
-      val surface = surfaceHolder ?: return
+    private fun drawCanvasFrame(frameTimeNanos: Long): Boolean {
+      val surface = surfaceHolder ?: return false
       val canvas =
         try {
           if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -212,17 +235,19 @@ class LogCatWallpaperService : WallpaperService() {
             surface.lockCanvas()
           }
         } catch (_: Exception) {
-          return
-        } ?: return
+          return false
+        } ?: return false
 
+      var needsRedraw = false
       try {
-        renderer.draw(canvas, frameTimeNanos)
+        needsRedraw = renderer.draw(canvas, frameTimeNanos)
       } finally {
         try {
           surface.unlockCanvasAndPost(canvas)
         } catch (_: Exception) {
         }
       }
+      return needsRedraw
     }
 
     private fun startLogcatReader(force: Boolean = false) {
@@ -285,17 +310,22 @@ class LogCatWallpaperService : WallpaperService() {
     private fun updateSurfaceFrameRate(holder: SurfaceHolder) {
       if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
         try {
+          val desiredRate = if (currentSettings.targetFps > 0) {
+            currentSettings.targetFps.toFloat()
+          } else {
+            cachedMaxRefreshRate
+          }
           holder.surface?.let { surface ->
             if (surface.isValid) {
               if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                 surface.setFrameRate(
-                  cachedMaxRefreshRate,
+                  desiredRate,
                   Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
                   Surface.CHANGE_FRAME_RATE_ALWAYS,
                 )
               } else {
                 surface.setFrameRate(
-                  cachedMaxRefreshRate,
+                  desiredRate,
                   Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
                 )
               }

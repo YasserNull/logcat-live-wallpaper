@@ -19,7 +19,10 @@ class SettingsBackupTest {
       logRotation = 90f,
       fontSizeSp = 9,
       lineSpacingMultiplier = 1.6f,
+      letterSpacing = 0.08f,
       textOpacity = 0.75f,
+      backgroundDim = 0.45f,
+      targetFps = 60,
       textShadow = true,
       edgeFade = false,
       fadeInLines = false,
@@ -53,7 +56,10 @@ class SettingsBackupTest {
     assertEquals(original.logRotation, restored.logRotation, 0.001f)
     assertEquals(original.fontSizeSp, restored.fontSizeSp)
     assertEquals(original.lineSpacingMultiplier, restored.lineSpacingMultiplier, 0.001f)
+    assertEquals(original.letterSpacing, restored.letterSpacing, 0.001f)
     assertEquals(original.textOpacity, restored.textOpacity, 0.001f)
+    assertEquals(original.backgroundDim, restored.backgroundDim, 0.001f)
+    assertEquals(original.targetFps, restored.targetFps)
     assertEquals(original.textShadow, restored.textShadow)
     assertEquals(original.edgeFade, restored.edgeFade)
     assertEquals(original.fadeInLines, restored.fadeInLines)

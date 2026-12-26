@@ -78,4 +78,14 @@
     <string name="backup_import_success">Settings imported</string>
     <string name="backup_import_failed">Invalid backup file</string>
     <string name="wallpaper_description">Live wallpaper displaying customizable scrolling LogCat or shell output.</string>
+    <string name="settings_theme_preset">Color Theme Preset</string>
+    <string name="settings_theme_preset_summary">Apply a curated terminal color palette</string>
+    <string name="settings_letter_spacing">Letter Spacing: %.2f</string>
+    <string name="settings_background_dim">Background Dim: %d%%</string>
+    <string name="settings_fps_cap">Frame Rate Limit</string>
+    <string name="fps_auto">Auto (display max)</string>
+    <string name="settings_reset_all">Reset All Settings</string>
+    <string name="settings_reset_all_summary">Restore default appearance and options</string>
+    <string name="settings_reset_all_confirm">Reset all settings to defaults? Your selected media files will stay intact.</string>
+    <string name="command_presets_label">Presets</string>
 </resources>

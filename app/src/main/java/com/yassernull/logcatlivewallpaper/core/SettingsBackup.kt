@@ -28,7 +28,10 @@ object SettingsBackup {
       appendLine("  \"log_rotation\": ${settings.logRotation},")
       appendLine("  \"font_size\": ${settings.fontSizeSp},")
       appendLine("  \"line_spacing_multiplier\": ${settings.lineSpacingMultiplier},")
+      appendLine("  \"letter_spacing\": ${settings.letterSpacing},")
       appendLine("  \"text_opacity\": ${settings.textOpacity},")
+      appendLine("  \"background_dim\": ${settings.backgroundDim},")
+      appendLine("  \"target_fps\": ${settings.targetFps},")
       appendLine("  \"text_shadow\": ${settings.textShadow},")
       appendLine("  \"edge_fade\": ${settings.edgeFade},")
       appendLine("  \"fade_in_lines\": ${settings.fadeInLines},")
@@ -86,6 +89,9 @@ object SettingsBackup {
       else -> base.permission
     }
 
+    val rawFps = map.int("target_fps")
+    val resolvedFps = if (rawFps != null && rawFps in listOf(0, 30, 60, 90, 120)) rawFps else base.targetFps
+
     return base.copy(
       scrollSpeed = map.float("scroll_speed")?.coerceIn(0.5f, 50.0f) ?: base.scrollSpeed,
       scrollMode = resolvedScrollMode,
@@ -97,7 +103,10 @@ object SettingsBackup {
       fontSizeSp = map.int("font_size")?.coerceIn(6, 32) ?: base.fontSizeSp,
       lineSpacingMultiplier = map.float("line_spacing_multiplier")?.coerceIn(0.9f, 2.2f)
         ?: base.lineSpacingMultiplier,
+      letterSpacing = map.float("letter_spacing")?.coerceIn(-0.05f, 0.25f) ?: base.letterSpacing,
       textOpacity = map.float("text_opacity")?.coerceIn(0.2f, 1.0f) ?: base.textOpacity,
+      backgroundDim = map.float("background_dim")?.coerceIn(0f, 0.85f) ?: base.backgroundDim,
+      targetFps = resolvedFps,
       textShadow = map.boolean("text_shadow") ?: base.textShadow,
       edgeFade = map.boolean("edge_fade") ?: base.edgeFade,
       fadeInLines = map.boolean("fade_in_lines") ?: base.fadeInLines,
