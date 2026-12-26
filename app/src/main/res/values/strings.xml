@@ -61,5 +61,21 @@
     <string name="settings_section_font">Font</string>
     <string name="settings_section_background">Background</string>
     <string name="settings_section_advanced">Command &amp; Permissions</string>
+    <string name="settings_section_backup">Backup &amp; Restore</string>
     <string name="settings_section_about">About</string>
+    <string name="settings_line_spacing">Line Spacing: %.2fx</string>
+    <string name="settings_text_opacity">Text Opacity: %d%%</string>
+    <string name="settings_text_shadow">Text Shadow</string>
+    <string name="settings_edge_fade">Smooth Edge Fade</string>
+    <string name="settings_fade_in_lines">Fade-In New Lines</string>
+    <string name="settings_blank_line_between_entries">Blank Line Between Entries</string>
+    <string name="settings_export">Export Settings</string>
+    <string name="settings_export_summary">Save settings as a JSON file</string>
+    <string name="settings_import">Import Settings</string>
+    <string name="settings_import_summary">Restore settings from a JSON file</string>
+    <string name="backup_export_success">Settings exported</string>
+    <string name="backup_export_failed">Failed to export settings</string>
+    <string name="backup_import_success">Settings imported</string>
+    <string name="backup_import_failed">Invalid backup file</string>
+    <string name="wallpaper_description">Live wallpaper displaying customizable scrolling LogCat or shell output.</string>
 </resources>

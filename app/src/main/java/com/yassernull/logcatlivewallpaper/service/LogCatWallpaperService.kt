@@ -32,6 +32,13 @@ class LogCatWallpaperService : WallpaperService() {
     private var currentSurfaceHeight = 0
 
     @Volatile
+    private var currentSettings: Preferences.Settings = Preferences.getSettings(this@LogCatWallpaperService)
+
+    @Volatile
+    private var lastReaderStartMs = 0L
+    private val readerRestartBackoffMs = 2000L
+
+    @Volatile
     private var running = false
 
     @Volatile
@@ -45,8 +52,7 @@ class LogCatWallpaperService : WallpaperService() {
               if (readerThread?.isAlive != true) {
                 startLogcatReader()
               }
-              val settings = Preferences.getSettings(this@LogCatWallpaperService)
-              if (settings.wallpaperVideo.isNotEmpty()) {
+              if (currentSettings.wallpaperVideo.isNotEmpty()) {
                 videoOverlayRenderer?.drawFrame(frameTimeNanos)
               } else {
                 drawCanvasFrame(frameTimeNanos)
@@ -63,10 +69,12 @@ class LogCatWallpaperService : WallpaperService() {
 
     override fun onCreate(holder: SurfaceHolder) {
       super.onCreate(holder)
+      currentSettings = Preferences.getSettings(this@LogCatWallpaperService)
+      renderer.updateSettings(currentSettings)
       Preferences.observer(this@LogCatWallpaperService).registerOnSharedPreferenceChangeListener(this)
       cachedMaxRefreshRate = queryMaxDisplayRefreshRate()
       running = true
-      startLogcatReader()
+      startLogcatReader(force = true)
       if (isVisible) {
         showWallpaper()
       }
@@ -75,8 +83,7 @@ class LogCatWallpaperService : WallpaperService() {
     override fun onSurfaceCreated(holder: SurfaceHolder) {
       super.onSurfaceCreated(holder)
       updateSurfaceFrameRate(holder)
-      val settings = Preferences.getSettings(this@LogCatWallpaperService)
-      setupRendererForMode(settings.wallpaperVideo)
+      setupRendererForMode(currentSettings.wallpaperVideo)
       if (running && isVisible) {
         showWallpaper()
       }
@@ -97,6 +104,7 @@ class LogCatWallpaperService : WallpaperService() {
       key: String?,
     ) {
       val settings = Preferences.getSettings(this@LogCatWallpaperService)
+      currentSettings = settings
       renderer.updateSettings(settings)
       if (key == "wallpaper_video") {
         setupRendererForMode(settings.wallpaperVideo)
@@ -108,7 +116,7 @@ class LogCatWallpaperService : WallpaperService() {
       if (key == "permission" || key == "logcat_command") {
         stopLogcatReader()
         renderer.clear()
-        startLogcatReader()
+        startLogcatReader(force = true)
       }
     }
 
@@ -176,10 +184,9 @@ class LogCatWallpaperService : WallpaperService() {
       if (readerThread?.isAlive != true) {
         startLogcatReader()
       }
-      val settings = Preferences.getSettings(this@LogCatWallpaperService)
-      if (settings.wallpaperVideo.isNotEmpty()) {
+      if (currentSettings.wallpaperVideo.isNotEmpty()) {
         if (videoOverlayRenderer == null) {
-          setupRendererForMode(settings.wallpaperVideo)
+          setupRendererForMode(currentSettings.wallpaperVideo)
         } else {
           videoOverlayRenderer?.resumeVideo()
         }
@@ -218,8 +225,11 @@ class LogCatWallpaperService : WallpaperService() {
       }
     }
 
-    private fun startLogcatReader() {
+    private fun startLogcatReader(force: Boolean = false) {
       if (!running || readerThread?.isAlive == true) return
+      val now = System.currentTimeMillis()
+      if (!force && now - lastReaderStartMs < readerRestartBackoffMs) return
+      lastReaderStartMs = now
       readerThread =
         Thread {
           try {

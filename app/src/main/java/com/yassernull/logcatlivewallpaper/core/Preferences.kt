@@ -7,7 +7,7 @@ import android.content.Context
 import android.content.SharedPreferences
 
 object Preferences {
-  private const val PREFS_NAME = "logcat_wallpaper_prefs"
+  internal const val PREFS_NAME = "logcat_wallpaper_prefs"
 
   data class Settings(
     val scrollSpeed: Float = 1.8f,
@@ -17,7 +17,12 @@ object Preferences {
     val logPositionX: Float = 0f,
     val logPositionY: Float = 0f,
     val logRotation: Float = 0f,
-    val fontSizeSp: Int = 14,
+    val fontSizeSp: Int = 11,
+    val lineSpacingMultiplier: Float = 1.25f,
+    val textOpacity: Float = 1.0f,
+    val textShadow: Boolean = false,
+    val edgeFade: Boolean = true,
+    val fadeInLines: Boolean = true,
     val logcatCommand: String = DEFAULT_LOGCAT_COMMAND,
     val permission: String = "none",
     val backgroundColor: String = "#FF000000",
@@ -26,6 +31,7 @@ object Preferences {
     val fontPath: String = FONT_CGA,
     val customFontName: String = "",
     val wrapWord: Boolean = false,
+    val blankLineBetweenEntries: Boolean = false,
     val colorVerbose: String = DEFAULT_COLOR_VERBOSE,
     val colorDebug: String = DEFAULT_COLOR_DEBUG,
     val colorInfo: String = DEFAULT_COLOR_INFO,
@@ -80,7 +86,12 @@ object Preferences {
       logPositionX = prefs.getFloat("log_position_x", 0f),
       logPositionY = prefs.getFloat("log_position_y", 0f),
       logRotation = prefs.getFloat("log_rotation", 0f),
-      fontSizeSp = prefs.getInt("font_size", 14),
+      fontSizeSp = prefs.getInt("font_size", 11),
+      lineSpacingMultiplier = prefs.getFloat("line_spacing_multiplier", 1.25f).coerceIn(0.9f, 2.2f),
+      textOpacity = prefs.getFloat("text_opacity", 1.0f).coerceIn(0.2f, 1.0f),
+      textShadow = prefs.getBoolean("text_shadow", false),
+      edgeFade = prefs.getBoolean("edge_fade", true),
+      fadeInLines = prefs.getBoolean("fade_in_lines", true),
       logcatCommand = command,
       permission = prefs.getString("permission", null) ?: prefs.getString("permission_method", "none") ?: "none",
       backgroundColor = prefs.getString("background_color", "#FF000000") ?: "#FF000000",
@@ -94,6 +105,7 @@ object Preferences {
       },
       customFontName = prefs.getString("custom_font_name", "") ?: "",
       wrapWord = prefs.getBoolean("wrap_word", false),
+      blankLineBetweenEntries = prefs.getBoolean("blank_line_between_entries", false),
       colorVerbose = prefs.getString("color_verbose", DEFAULT_COLOR_VERBOSE) ?: DEFAULT_COLOR_VERBOSE,
       colorDebug = prefs.getString("color_debug", DEFAULT_COLOR_DEBUG) ?: DEFAULT_COLOR_DEBUG,
       colorInfo = prefs.getString("color_info", DEFAULT_COLOR_INFO) ?: DEFAULT_COLOR_INFO,
@@ -122,6 +134,11 @@ object Preferences {
       .putFloat("log_position_y", settings.logPositionY)
       .putFloat("log_rotation", settings.logRotation)
       .putInt("font_size", settings.fontSizeSp)
+      .putFloat("line_spacing_multiplier", settings.lineSpacingMultiplier)
+      .putFloat("text_opacity", settings.textOpacity)
+      .putBoolean("text_shadow", settings.textShadow)
+      .putBoolean("edge_fade", settings.edgeFade)
+      .putBoolean("fade_in_lines", settings.fadeInLines)
       .putString("logcat_command", settings.logcatCommand)
       .putString("permission", settings.permission)
       .remove("permission_method")
@@ -133,6 +150,7 @@ object Preferences {
       .putString("font_path", settings.fontPath)
       .putString("custom_font_name", settings.customFontName)
       .putBoolean("wrap_word", settings.wrapWord)
+      .putBoolean("blank_line_between_entries", settings.blankLineBetweenEntries)
       .putString("color_verbose", settings.colorVerbose)
       .putString("color_debug", settings.colorDebug)
       .putString("color_info", settings.colorInfo)

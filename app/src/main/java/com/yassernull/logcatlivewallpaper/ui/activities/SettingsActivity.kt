@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.yassernull.logcatlivewallpaper.R
 import com.yassernull.logcatlivewallpaper.core.PermissionManager
 import com.yassernull.logcatlivewallpaper.core.Preferences
+import com.yassernull.logcatlivewallpaper.core.SettingsBackup
 import com.yassernull.logcatlivewallpaper.ui.dialogs.ColorPickerDialog
 import com.yassernull.logcatlivewallpaper.ui.dialogs.CommandEditorDialog
 import com.yassernull.logcatlivewallpaper.ui.dialogs.FontPickerDialog
@@ -48,6 +50,7 @@ import com.yassernull.logcatlivewallpaper.utils.fontLabel
 import com.yassernull.logcatlivewallpaper.utils.imageLabel
 import com.yassernull.logcatlivewallpaper.utils.languageLabel
 import com.yassernull.logcatlivewallpaper.utils.normalizeHex
+import com.yassernull.logcatlivewallpaper.utils.parseColorSafe
 import com.yassernull.logcatlivewallpaper.utils.permissionLabel
 import com.yassernull.logcatlivewallpaper.utils.videoLabel
 import java.io.File
@@ -103,6 +106,11 @@ class SettingsActivity : ComponentActivity() {
     var logPositionY by remember { mutableFloatStateOf(current.logPositionY) }
     var logRotation by remember { mutableFloatStateOf(current.logRotation) }
     var fontSize by remember { mutableIntStateOf(current.fontSizeSp) }
+    var lineSpacingMultiplier by remember { mutableFloatStateOf(current.lineSpacingMultiplier) }
+    var textOpacity by remember { mutableFloatStateOf(current.textOpacity) }
+    var textShadow by remember { mutableStateOf(current.textShadow) }
+    var edgeFade by remember { mutableStateOf(current.edgeFade) }
+    var fadeInLines by remember { mutableStateOf(current.fadeInLines) }
     var logcatCommand by remember { mutableStateOf(current.logcatCommand) }
     var permission by remember { mutableStateOf(current.permission) }
     var backgroundColor by remember { mutableStateOf(current.backgroundColor) }
@@ -113,6 +121,7 @@ class SettingsActivity : ComponentActivity() {
     var fontPath by remember { mutableStateOf(current.fontPath) }
     var customFontName by remember { mutableStateOf(current.customFontName) }
     var wrapWord by remember { mutableStateOf(current.wrapWord) }
+    var blankLineBetweenEntries by remember { mutableStateOf(current.blankLineBetweenEntries) }
     var colorVerbose by remember { mutableStateOf(current.colorVerbose) }
     var colorDebug by remember { mutableStateOf(current.colorDebug) }
     var colorInfo by remember { mutableStateOf(current.colorInfo) }
@@ -133,7 +142,7 @@ class SettingsActivity : ComponentActivity() {
     var draftBackgroundHex by remember { mutableStateOf(current.backgroundColor) }
     var colorPickerBrightness by remember {
       val hsv = FloatArray(3)
-      Color.colorToHSV(Color.parseColor(current.backgroundColor), hsv)
+      Color.colorToHSV(parseColorSafe(current.backgroundColor, Color.BLACK), hsv)
       mutableFloatStateOf(hsv[2])
     }
     val sizePositionLauncher = rememberLauncherForActivityResult(
@@ -147,37 +156,78 @@ class SettingsActivity : ComponentActivity() {
       logRotation = latest.logRotation
     }
 
-    fun saveSettings() {
+    fun buildCurrentSettings(): Preferences.Settings {
       val latestSettings = Preferences.getSettings(context)
-      val s = Preferences.Settings(
-        scrollSpeed,
-        scrollMode,
-        latestSettings.logWidth,
-        latestSettings.logHeight,
-        latestSettings.logPositionX,
-        latestSettings.logPositionY,
-        latestSettings.logRotation,
-        fontSize,
-        logcatCommand,
-        permission,
-        backgroundColor,
-        backgroundImage,
-        backgroundImageName,
-        fontPath,
-        customFontName,
-        wrapWord,
-        colorVerbose,
-        colorDebug,
-        colorInfo,
-        colorWarning,
-        colorError,
-        colorFatal,
-        colorSilent,
-        language,
-        wallpaperVideo,
-        wallpaperVideoName,
+      return Preferences.Settings(
+        scrollSpeed = scrollSpeed,
+        scrollMode = scrollMode,
+        logWidth = latestSettings.logWidth,
+        logHeight = latestSettings.logHeight,
+        logPositionX = latestSettings.logPositionX,
+        logPositionY = latestSettings.logPositionY,
+        logRotation = latestSettings.logRotation,
+        fontSizeSp = fontSize,
+        lineSpacingMultiplier = lineSpacingMultiplier,
+        textOpacity = textOpacity,
+        textShadow = textShadow,
+        edgeFade = edgeFade,
+        fadeInLines = fadeInLines,
+        logcatCommand = logcatCommand,
+        permission = permission,
+        backgroundColor = backgroundColor,
+        backgroundImage = backgroundImage,
+        backgroundImageName = backgroundImageName,
+        fontPath = fontPath,
+        customFontName = customFontName,
+        wrapWord = wrapWord,
+        blankLineBetweenEntries = blankLineBetweenEntries,
+        colorVerbose = colorVerbose,
+        colorDebug = colorDebug,
+        colorInfo = colorInfo,
+        colorWarning = colorWarning,
+        colorError = colorError,
+        colorFatal = colorFatal,
+        colorSilent = colorSilent,
+        language = language,
+        wallpaperVideo = wallpaperVideo,
+        wallpaperVideoName = wallpaperVideoName,
       )
-      Preferences.saveSettings(context, s)
+    }
+
+    fun saveSettings() {
+      Preferences.saveSettings(context, buildCurrentSettings())
+    }
+
+    fun applyImportedSettings(imported: Preferences.Settings) {
+      scrollSpeed = imported.scrollSpeed
+      scrollMode = imported.scrollMode
+      logWidth = imported.logWidth
+      logHeight = imported.logHeight
+      logPositionX = imported.logPositionX
+      logPositionY = imported.logPositionY
+      logRotation = imported.logRotation
+      fontSize = imported.fontSizeSp
+      lineSpacingMultiplier = imported.lineSpacingMultiplier
+      textOpacity = imported.textOpacity
+      textShadow = imported.textShadow
+      edgeFade = imported.edgeFade
+      fadeInLines = imported.fadeInLines
+      logcatCommand = imported.logcatCommand
+      permission = imported.permission
+      backgroundColor = imported.backgroundColor
+      fontPath = imported.fontPath
+      customFontName = imported.customFontName
+      wrapWord = imported.wrapWord
+      blankLineBetweenEntries = imported.blankLineBetweenEntries
+      colorVerbose = imported.colorVerbose
+      colorDebug = imported.colorDebug
+      colorInfo = imported.colorInfo
+      colorWarning = imported.colorWarning
+      colorError = imported.colorError
+      colorFatal = imported.colorFatal
+      colorSilent = imported.colorSilent
+      language = imported.language
+      Preferences.saveSettings(context, imported)
     }
 
     fun getTargetColor(): String = when (colorPickerTarget) {
@@ -210,7 +260,7 @@ class SettingsActivity : ComponentActivity() {
 
     fun updateTargetBrightness(value: Float) {
       val hsv = FloatArray(3)
-      Color.colorToHSV(Color.parseColor(getTargetColor()), hsv)
+      Color.colorToHSV(parseColorSafe(getTargetColor(), Color.BLACK), hsv)
       hsv[2] = value
       val hex = "#%08X".format(Color.HSVToColor(hsv))
       setTargetColor(hex)
@@ -220,129 +270,201 @@ class SettingsActivity : ComponentActivity() {
     val imagePickerLauncher = rememberLauncherForActivityResult(
       ActivityResultContracts.GetContent(),
     ) { uri ->
-      uri?.let {
-        try {
-          val name = context.contentResolver
-            .query(it, null, null, null, null)
-            ?.use { cursor ->
-              val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-              if (cursor.moveToFirst() && index >= 0) cursor.getString(index) else null
+      uri?.let { selectedUri ->
+        val oldVideo = wallpaperVideo
+        Thread {
+          try {
+            val name = context.contentResolver
+              .query(selectedUri, null, null, null, null)
+              ?.use { cursor ->
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (cursor.moveToFirst() && index >= 0) cursor.getString(index) else null
+              }
+              ?: noBgImageFallback
+            val inputStream = context.contentResolver.openInputStream(selectedUri) ?: return@Thread
+            val tempFile = File(context.filesDir, "bg_image_tmp_${System.currentTimeMillis()}")
+            tempFile.outputStream().use { output ->
+              inputStream.use { input ->
+                input.copyTo(output)
+              }
             }
-            ?: noBgImageFallback
-          val inputStream = context.contentResolver.openInputStream(it) ?: return@let
-          val tempFile = File(context.filesDir, "bg_image_tmp_${System.currentTimeMillis()}")
-          tempFile.outputStream().use { output ->
-            inputStream.use { input ->
-              input.copyTo(output)
+            val mimeType = context.contentResolver.getType(selectedUri)
+            val isGif = ImageUtils.isGif(tempFile) ||
+              mimeType?.equals("image/gif", ignoreCase = true) == true ||
+              name.endsWith(".gif", ignoreCase = true)
+            val extension = when {
+              isGif -> "gif"
+              name.contains('.') -> name.substringAfterLast('.', "png").ifBlank { "png" }
+              mimeType?.startsWith("image/") == true -> mimeType.substringAfter("image/")
+              else -> "png"
             }
-          }
-          val mimeType = context.contentResolver.getType(it)
-          val isGif = ImageUtils.isGif(tempFile) ||
-            mimeType?.equals("image/gif", ignoreCase = true) == true ||
-            name.endsWith(".gif", ignoreCase = true)
-          val extension = when {
-            isGif -> "gif"
-            name.contains('.') -> name.substringAfterLast('.', "png").ifBlank { "png" }
-            mimeType?.startsWith("image/") == true -> mimeType.substringAfter("image/")
-            else -> "png"
-          }
-          val file = File(context.filesDir, "bg_image_${System.currentTimeMillis()}.$extension")
-          if (!tempFile.renameTo(file)) {
-            tempFile.copyTo(file, overwrite = true)
-            tempFile.delete()
-          }
-          context.filesDir.listFiles { f ->
-            f.name.startsWith("bg_image_") && f.absolutePath != file.absolutePath
-          }?.forEach { f -> f.delete() }
+            val file = File(context.filesDir, "bg_image_${System.currentTimeMillis()}.$extension")
+            if (!tempFile.renameTo(file)) {
+              tempFile.copyTo(file, overwrite = true)
+              tempFile.delete()
+            }
+            context.filesDir.listFiles { f ->
+              f.name.startsWith("bg_image_") && f.absolutePath != file.absolutePath
+            }?.forEach { f -> f.delete() }
+            if (oldVideo.isNotEmpty()) {
+              runCatching { File(oldVideo).delete() }
+            }
 
-          if (wallpaperVideo.isNotEmpty()) {
-            runCatching { File(wallpaperVideo).delete() }
-            wallpaperVideo = ""
-            wallpaperVideoName = ""
-          }
-
-          backgroundImage = file.absolutePath
-          backgroundImageName = name
-          saveSettings()
-        } catch (_: Exception) {}
+            runOnUiThread {
+              if (oldVideo.isNotEmpty()) {
+                wallpaperVideo = ""
+                wallpaperVideoName = ""
+              }
+              backgroundImage = file.absolutePath
+              backgroundImageName = name
+              saveSettings()
+            }
+          } catch (_: Exception) {}
+        }.start()
       }
     }
 
     val videoPickerLauncher = rememberLauncherForActivityResult(
       ActivityResultContracts.GetContent(),
     ) { uri ->
-      uri?.let {
-        try {
-          val name = context.contentResolver
-            .query(it, null, null, null, null)
-            ?.use { cursor ->
-              val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-              if (cursor.moveToFirst() && index >= 0) cursor.getString(index) else null
+      uri?.let { selectedUri ->
+        val oldImage = backgroundImage
+        Thread {
+          try {
+            val name = context.contentResolver
+              .query(selectedUri, null, null, null, null)
+              ?.use { cursor ->
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (cursor.moveToFirst() && index >= 0) cursor.getString(index) else null
+              }
+              ?: noBgVideoFallback
+            val inputStream = context.contentResolver.openInputStream(selectedUri) ?: return@Thread
+            val tempFile = File(context.filesDir, "bg_video_tmp_${System.currentTimeMillis()}")
+            tempFile.outputStream().use { output ->
+              inputStream.use { input ->
+                input.copyTo(output)
+              }
             }
-            ?: noBgVideoFallback
-          val inputStream = context.contentResolver.openInputStream(it) ?: return@let
-          val tempFile = File(context.filesDir, "bg_video_tmp_${System.currentTimeMillis()}")
-          tempFile.outputStream().use { output ->
-            inputStream.use { input ->
-              input.copyTo(output)
+            if (!tempFile.exists() || tempFile.length() == 0L) {
+              tempFile.delete()
+              return@Thread
             }
-          }
-          if (!tempFile.exists() || tempFile.length() == 0L) {
-            tempFile.delete()
-            return@let
-          }
-          val mimeType = context.contentResolver.getType(it)
-          val extension = when {
-            name.contains('.') -> name.substringAfterLast('.', "mp4").ifBlank { "mp4" }
-            mimeType?.startsWith("video/") == true -> mimeType.substringAfter("video/")
-            else -> "mp4"
-          }
-          val file = File(context.filesDir, "bg_video_${System.currentTimeMillis()}.$extension")
-          if (!tempFile.renameTo(file)) {
-            tempFile.copyTo(file, overwrite = true)
-            tempFile.delete()
-          }
-          context.filesDir.listFiles { f ->
-            f.name.startsWith("bg_video_") && f.absolutePath != file.absolutePath
-          }?.forEach { f -> f.delete() }
+            val mimeType = context.contentResolver.getType(selectedUri)
+            val extension = when {
+              name.contains('.') -> name.substringAfterLast('.', "mp4").ifBlank { "mp4" }
+              mimeType?.startsWith("video/") == true -> mimeType.substringAfter("video/")
+              else -> "mp4"
+            }
+            val file = File(context.filesDir, "bg_video_${System.currentTimeMillis()}.$extension")
+            if (!tempFile.renameTo(file)) {
+              tempFile.copyTo(file, overwrite = true)
+              tempFile.delete()
+            }
+            context.filesDir.listFiles { f ->
+              f.name.startsWith("bg_video_") && f.absolutePath != file.absolutePath
+            }?.forEach { f -> f.delete() }
+            if (oldImage.isNotEmpty()) {
+              runCatching { File(oldImage).delete() }
+            }
 
-          if (backgroundImage.isNotEmpty()) {
-            runCatching { File(backgroundImage).delete() }
-            backgroundImage = ""
-            backgroundImageName = ""
-          }
-
-          wallpaperVideo = file.absolutePath
-          wallpaperVideoName = name
-          saveSettings()
-        } catch (_: Exception) {}
+            runOnUiThread {
+              if (oldImage.isNotEmpty()) {
+                backgroundImage = ""
+                backgroundImageName = ""
+              }
+              wallpaperVideo = file.absolutePath
+              wallpaperVideoName = name
+              saveSettings()
+            }
+          } catch (_: Exception) {}
+        }.start()
       }
     }
 
     val fontPickerLauncher = rememberLauncherForActivityResult(
       ActivityResultContracts.OpenDocument(),
     ) { uri ->
-      uri?.let {
-        try {
-          val name = context.contentResolver
-            .query(it, null, null, null, null)
-            ?.use { cursor ->
-              val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-              if (cursor.moveToFirst() && index >= 0) cursor.getString(index) else null
+      uri?.let { selectedUri ->
+        Thread {
+          try {
+            val name = context.contentResolver
+              .query(selectedUri, null, null, null, null)
+              ?.use { cursor ->
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (cursor.moveToFirst() && index >= 0) cursor.getString(index) else null
+              }
+              ?: customFontFallback
+            val inputStream = context.contentResolver.openInputStream(selectedUri) ?: return@Thread
+            val extension = name.substringAfterLast('.', "ttf").ifBlank { "ttf" }
+            val file = File(context.filesDir, "custom_font_${System.currentTimeMillis()}.$extension")
+            inputStream.use { input ->
+              FileOutputStream(file).use { output ->
+                input.copyTo(output)
+              }
             }
-            ?: customFontFallback
-          val inputStream = context.contentResolver.openInputStream(it)
-          val extension = name.substringAfterLast('.', "ttf").ifBlank { "ttf" }
-          val file = File(context.filesDir, "custom_font_${System.currentTimeMillis()}.$extension")
-          inputStream?.use { input ->
-            FileOutputStream(file).use { output ->
-              input.copyTo(output)
+            context.filesDir.listFiles { f ->
+              f.name.startsWith("custom_font_") && f.absolutePath != file.absolutePath
+            }?.forEach { f -> f.delete() }
+
+            runOnUiThread {
+              fontPath = file.absolutePath
+              customFontName = name
+              saveSettings()
+            }
+          } catch (_: Exception) {}
+        }.start()
+      }
+    }
+
+    val exportSuccessMsg = stringResource(R.string.backup_export_success)
+    val exportFailedMsg = stringResource(R.string.backup_export_failed)
+    val importSuccessMsg = stringResource(R.string.backup_import_success)
+    val importFailedMsg = stringResource(R.string.backup_import_failed)
+
+    val exportSettingsLauncher = rememberLauncherForActivityResult(
+      ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+      uri?.let { targetUri ->
+        val json = SettingsBackup.exportToJson(buildCurrentSettings())
+        Thread {
+          val ok = runCatching {
+            context.contentResolver.openOutputStream(targetUri)?.use { out ->
+              out.write(json.toByteArray(Charsets.UTF_8))
+              out.flush()
+            } ?: error("Cannot open output stream")
+          }.isSuccess
+          runOnUiThread {
+            Toast.makeText(
+              context,
+              if (ok) exportSuccessMsg else exportFailedMsg,
+              Toast.LENGTH_SHORT,
+            ).show()
+          }
+        }.start()
+      }
+    }
+
+    val importSettingsLauncher = rememberLauncherForActivityResult(
+      ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+      uri?.let { sourceUri ->
+        val baseSettings = buildCurrentSettings()
+        Thread {
+          val imported = runCatching {
+            val content = context.contentResolver.openInputStream(sourceUri)?.use { input ->
+              input.readBytes().toString(Charsets.UTF_8)
+            } ?: return@runCatching null
+            SettingsBackup.importFromJson(content, baseSettings)
+          }.getOrNull()
+          runOnUiThread {
+            if (imported != null) {
+              applyImportedSettings(imported)
+              Toast.makeText(context, importSuccessMsg, Toast.LENGTH_SHORT).show()
+            } else {
+              Toast.makeText(context, importFailedMsg, Toast.LENGTH_SHORT).show()
             }
           }
-          fontPath = file.absolutePath
-          customFontName = name
-          saveSettings()
-        } catch (_: Exception) {}
+        }.start()
       }
     }
 
@@ -440,6 +562,26 @@ class SettingsActivity : ComponentActivity() {
             }
           }
         }
+        Column {
+          SettingsToggleRow(
+            title = stringResource(R.string.settings_edge_fade),
+            checked = edgeFade,
+            onCheckedChange = {
+              edgeFade = it
+              saveSettings()
+            },
+          )
+        }
+        Column {
+          SettingsToggleRow(
+            title = stringResource(R.string.settings_fade_in_lines),
+            checked = fadeInLines,
+            onCheckedChange = {
+              fadeInLines = it
+              saveSettings()
+            },
+          )
+        }
 
         SectionHeader(stringResource(R.string.settings_section_font))
         Column {
@@ -451,10 +593,42 @@ class SettingsActivity : ComponentActivity() {
           Slider(
             value = fontSize.toFloat(),
             onValueChange = {
-              fontSize = it.toInt()
+              fontSize = it.toInt().coerceIn(6, 32)
               saveSettings()
             },
-            valueRange = 8f..32f,
+            valueRange = 6f..32f,
+            modifier = Modifier.padding(horizontal = 24.dp),
+          )
+        }
+        Column {
+          Text(
+            text = stringResource(R.string.settings_line_spacing, lineSpacingMultiplier),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+          )
+          Slider(
+            value = lineSpacingMultiplier,
+            onValueChange = {
+              lineSpacingMultiplier = it
+              saveSettings()
+            },
+            valueRange = 0.9f..2.2f,
+            modifier = Modifier.padding(horizontal = 24.dp),
+          )
+        }
+        Column {
+          Text(
+            text = stringResource(R.string.settings_text_opacity, (textOpacity * 100).toInt()),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+          )
+          Slider(
+            value = textOpacity,
+            onValueChange = {
+              textOpacity = it
+              saveSettings()
+            },
+            valueRange = 0.2f..1.0f,
             modifier = Modifier.padding(horizontal = 24.dp),
           )
         }
@@ -486,30 +660,34 @@ class SettingsActivity : ComponentActivity() {
           }
         }
         Column {
-          Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .heightIn(min = 64.dp)
-              .clickable {
-                wrapWord = !wrapWord
-                saveSettings()
-              }
-              .padding(horizontal = 24.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-          ) {
-            Text(
-              text = stringResource(R.string.settings_wrap_word),
-              style = MaterialTheme.typography.titleMedium,
-            )
-            Switch(
-              checked = wrapWord,
-              onCheckedChange = {
-                wrapWord = it
-                saveSettings()
-              },
-            )
-          }
+          SettingsToggleRow(
+            title = stringResource(R.string.settings_wrap_word),
+            checked = wrapWord,
+            onCheckedChange = {
+              wrapWord = it
+              saveSettings()
+            },
+          )
+        }
+        Column {
+          SettingsToggleRow(
+            title = stringResource(R.string.settings_blank_line_between_entries),
+            checked = blankLineBetweenEntries,
+            onCheckedChange = {
+              blankLineBetweenEntries = it
+              saveSettings()
+            },
+          )
+        }
+        Column {
+          SettingsToggleRow(
+            title = stringResource(R.string.settings_text_shadow),
+            checked = textShadow,
+            onCheckedChange = {
+              textShadow = it
+              saveSettings()
+            },
+          )
         }
 
         SectionHeader(stringResource(R.string.settings_section_background))
@@ -654,7 +832,7 @@ class SettingsActivity : ComponentActivity() {
             onClick = {
               colorPickerTarget = "background"
               val hsv = FloatArray(3)
-              Color.colorToHSV(Color.parseColor(backgroundColor), hsv)
+              Color.colorToHSV(parseColorSafe(backgroundColor, Color.BLACK), hsv)
               colorPickerBrightness = hsv[2]
               draftBackgroundHex = backgroundColor
               showColorPicker = true
@@ -686,7 +864,7 @@ class SettingsActivity : ComponentActivity() {
                 )
               }
               Surface(
-                color = androidx.compose.ui.graphics.Color(Color.parseColor(backgroundColor)),
+                color = androidx.compose.ui.graphics.Color(parseColorSafe(backgroundColor, Color.BLACK)),
                 shape = CircleShape,
                 modifier = Modifier.size(20.dp),
               ) {}
@@ -711,7 +889,7 @@ class SettingsActivity : ComponentActivity() {
               onClick = {
                 colorPickerTarget = target
                 val hsv = FloatArray(3)
-                Color.colorToHSV(Color.parseColor(color), hsv)
+                Color.colorToHSV(parseColorSafe(color, Color.BLACK), hsv)
                 colorPickerBrightness = hsv[2]
                 draftBackgroundHex = color
                 showColorPicker = true
@@ -743,7 +921,7 @@ class SettingsActivity : ComponentActivity() {
                   )
                 }
                 Surface(
-                  color = androidx.compose.ui.graphics.Color(Color.parseColor(color)),
+                  color = androidx.compose.ui.graphics.Color(parseColorSafe(color, Color.BLACK)),
                   shape = CircleShape,
                   modifier = Modifier.size(20.dp),
                 ) {}
@@ -887,7 +1065,7 @@ class SettingsActivity : ComponentActivity() {
           normalizeHex(value)?.let { hex ->
             setTargetColor(hex, updateDraft = false)
             val hsv = FloatArray(3)
-            Color.colorToHSV(Color.parseColor(hex), hsv)
+            Color.colorToHSV(parseColorSafe(hex, Color.BLACK), hsv)
             colorPickerBrightness = hsv[2]
           }
         },
@@ -897,7 +1075,7 @@ class SettingsActivity : ComponentActivity() {
           val defaultHex = defaultColorForTarget(colorPickerTarget)
           setTargetColor(defaultHex)
           val hsv = FloatArray(3)
-          Color.colorToHSV(Color.parseColor(defaultHex), hsv)
+          Color.colorToHSV(parseColorSafe(defaultHex, Color.BLACK), hsv)
           colorPickerBrightness = hsv[2]
         },
       )
@@ -997,4 +1175,32 @@ private fun SectionHeader(text: String, modifier: Modifier = Modifier) {
     color = MaterialTheme.colorScheme.primary,
     modifier = modifier.padding(start = 24.dp, top = 20.dp, end = 24.dp, bottom = 8.dp),
   )
+}
+
+@Composable
+private fun SettingsToggleRow(
+  title: String,
+  checked: Boolean,
+  onCheckedChange: (Boolean) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Row(
+    modifier = modifier
+      .fillMaxWidth()
+      .heightIn(min = 64.dp)
+      .clickable { onCheckedChange(!checked) }
+      .padding(horizontal = 24.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.SpaceBetween,
+  ) {
+    Text(
+      text = title,
+      style = MaterialTheme.typography.titleMedium,
+      modifier = Modifier.weight(1f).padding(end = 12.dp),
+    )
+    Switch(
+      checked = checked,
+      onCheckedChange = onCheckedChange,
+    )
+  }
 }

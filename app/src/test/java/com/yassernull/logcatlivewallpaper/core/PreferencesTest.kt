@@ -12,6 +12,13 @@ class PreferencesTest {
     assertEquals("", settings.wallpaperVideoName)
     assertEquals("", settings.backgroundImage)
     assertEquals("", settings.backgroundImageName)
+    assertEquals(11, settings.fontSizeSp)
+    assertEquals(1.25f, settings.lineSpacingMultiplier, 0.001f)
+    assertEquals(1.0f, settings.textOpacity, 0.001f)
+    assertEquals(false, settings.textShadow)
+    assertEquals(true, settings.edgeFade)
+    assertEquals(true, settings.fadeInLines)
+    assertEquals(false, settings.blankLineBetweenEntries)
   }
 
   @Test
