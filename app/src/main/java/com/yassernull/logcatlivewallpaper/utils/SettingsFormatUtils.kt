@@ -20,6 +20,12 @@ fun normalizeHex(value: String): String? {
   return "#${argb.uppercase()}"
 }
 
+fun parseColorSafe(colorStr: String, fallback: Int = android.graphics.Color.BLACK): Int = try {
+  android.graphics.Color.parseColor(colorStr)
+} catch (_: Exception) {
+  fallback
+}
+
 fun defaultColorForTarget(target: String): String = when (target) {
   "verbose" -> Preferences.DEFAULT_COLOR_VERBOSE
   "debug" -> Preferences.DEFAULT_COLOR_DEBUG
@@ -40,9 +46,10 @@ fun fontLabel(
   Preferences.FONT_DEFAULT -> context.getString(R.string.font_default)
   Preferences.FONT_UBUNTU -> context.getString(R.string.font_ubuntu_bold)
   else ->
-    customFontName.ifBlank {
-      File(fontPath).name.ifBlank { context.getString(R.string.font_custom_fallback) }
-    }
+    com.yassernull.logcatlivewallpaper.core.BuiltInFonts.findById(fontPath)?.label
+      ?: customFontName.ifBlank {
+        File(fontPath).name.ifBlank { context.getString(R.string.font_custom_fallback) }
+      }
 }
 
 fun imageLabel(

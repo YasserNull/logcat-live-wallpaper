@@ -7,7 +7,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -18,7 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.yassernull.logcatlivewallpaper.R
-import com.yassernull.logcatlivewallpaper.core.Preferences
+import com.yassernull.logcatlivewallpaper.core.BuiltInFonts
 
 @Composable
 fun FontPickerDialog(
@@ -31,27 +34,26 @@ fun FontPickerDialog(
     onDismissRequest = onDismiss,
     title = { Text(stringResource(R.string.settings_change_font)) },
     text = {
-      Column {
-        val options =
-          listOf(
-            Preferences.FONT_CGA to stringResource(R.string.font_int10h),
-            Preferences.FONT_DEFAULT to stringResource(R.string.font_default),
-            Preferences.FONT_UBUNTU to stringResource(R.string.font_ubuntu_bold),
-          )
-        options.forEach { (path, label) ->
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .heightIn(max = 420.dp)
+          .verticalScroll(rememberScrollState()),
+      ) {
+        BuiltInFonts.all.forEach { option ->
           Row(
             modifier =
             Modifier
               .fillMaxWidth()
-              .clickable { onBuiltInFontSelected(path) }
-              .padding(vertical = 6.dp),
+              .clickable { onBuiltInFontSelected(option.id) }
+              .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
             RadioButton(
-              selected = path == selectedFontPath,
-              onClick = { onBuiltInFontSelected(path) },
+              selected = option.id == selectedFontPath,
+              onClick = { onBuiltInFontSelected(option.id) },
             )
-            Text(text = label)
+            Text(text = option.label)
           }
         }
         Row(
@@ -59,11 +61,11 @@ fun FontPickerDialog(
           Modifier
             .fillMaxWidth()
             .clickable { onCustomFontSelected() }
-            .padding(vertical = 6.dp),
+            .padding(vertical = 4.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
           RadioButton(
-            selected = selectedFontPath.isNotEmpty() && !selectedFontPath.startsWith("__"),
+            selected = selectedFontPath.isNotEmpty() && !BuiltInFonts.isBuiltIn(selectedFontPath),
             onClick = onCustomFontSelected,
           )
           Text(text = stringResource(R.string.font_custom))

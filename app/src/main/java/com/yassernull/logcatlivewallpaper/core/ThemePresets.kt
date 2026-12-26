@@ -1,0 +1,131 @@
+/*
+ * Built-in color theme presets for one-tap wallpaper styling.
+ */
+package com.yassernull.logcatlivewallpaper.core
+
+object ThemePresets {
+  data class Preset(
+    val id: String,
+    val name: String,
+    val backgroundColor: String,
+    val verbose: String,
+    val debug: String,
+    val info: String,
+    val warning: String,
+    val error: String,
+    val fatal: String,
+    val silent: String,
+  ) {
+    fun applyTo(settings: Preferences.Settings): Preferences.Settings = settings.copy(
+      backgroundColor = backgroundColor,
+      colorVerbose = verbose,
+      colorDebug = debug,
+      colorInfo = info,
+      colorWarning = warning,
+      colorError = error,
+      colorFatal = fatal,
+      colorSilent = silent,
+    )
+  }
+
+  val all: List<Preset> = listOf(
+    Preset(
+      id = "classic",
+      name = "Classic LogCat",
+      backgroundColor = "#FF000000",
+      verbose = Preferences.DEFAULT_COLOR_VERBOSE,
+      debug = Preferences.DEFAULT_COLOR_DEBUG,
+      info = Preferences.DEFAULT_COLOR_INFO,
+      warning = Preferences.DEFAULT_COLOR_WARNING,
+      error = Preferences.DEFAULT_COLOR_ERROR,
+      fatal = Preferences.DEFAULT_COLOR_FATAL,
+      silent = Preferences.DEFAULT_COLOR_SILENT,
+    ),
+    Preset(
+      id = "matrix",
+      name = "Matrix",
+      backgroundColor = "#FF000000",
+      verbose = "#FF005F00",
+      debug = "#FF00A800",
+      info = "#FF00E676",
+      warning = "#FF76FF03",
+      error = "#FFC6FF00",
+      fatal = "#FFFFFFFF",
+      silent = "#FF008055",
+    ),
+    Preset(
+      id = "amber_crt",
+      name = "Amber CRT",
+      backgroundColor = "#FF120B02",
+      verbose = "#FF6E4306",
+      debug = "#FFB86F0A",
+      info = "#FFFFB000",
+      warning = "#FFFFD54F",
+      error = "#FFFF6D00",
+      fatal = "#FFFFAB91",
+      silent = "#FF8D6E63",
+    ),
+    Preset(
+      id = "dracula",
+      name = "Dracula",
+      backgroundColor = "#FF282A36",
+      verbose = "#FF6272A4",
+      debug = "#FF50FA7B",
+      info = "#FFF8F8F2",
+      warning = "#FFF1FA8C",
+      error = "#FFFF5555",
+      fatal = "#FFFF79C6",
+      silent = "#FF8BE9FD",
+    ),
+    Preset(
+      id = "nord",
+      name = "Nord",
+      backgroundColor = "#FF2E3440",
+      verbose = "#FF4C566A",
+      debug = "#FFA3BE8C",
+      info = "#FFECEFF4",
+      warning = "#FFEBCB8B",
+      error = "#FFBF616A",
+      fatal = "#FFB48EAD",
+      silent = "#FF88C0D0",
+    ),
+    Preset(
+      id = "solarized_dark",
+      name = "Solarized Dark",
+      backgroundColor = "#FF002B36",
+      verbose = "#FF586E75",
+      debug = "#FF859900",
+      info = "#FF93A1A1",
+      warning = "#FFB58900",
+      error = "#FFDC322F",
+      fatal = "#FFD33682",
+      silent = "#FF2AA198",
+    ),
+    Preset(
+      id = "monokai",
+      name = "Monokai",
+      backgroundColor = "#FF272822",
+      verbose = "#FF75715E",
+      debug = "#FFA6E22E",
+      info = "#FFF8F8F2",
+      warning = "#FFE6DB74",
+      error = "#FFF92672",
+      fatal = "#FFAE81FF",
+      silent = "#FF66D9EF",
+    ),
+    Preset(
+      id = "github_dark",
+      name = "GitHub Dark",
+      backgroundColor = "#FF0D1117",
+      verbose = "#FF8B949E",
+      debug = "#FF3FB950",
+      info = "#FFC9D1D9",
+      warning = "#FFD29922",
+      error = "#FFF85149",
+      fatal = "#FFBC8CFF",
+      silent = "#FF58A6FF",
+    ),
+  )
+
+  fun findById(id: String): Preset? = all.firstOrNull { it.id == id }
+}

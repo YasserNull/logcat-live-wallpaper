@@ -65,6 +65,8 @@ class VideoOverlayRenderer(
 
   private var overlayBitmap: Bitmap? = null
   private var overlayCanvas: Canvas? = null
+  private var overlayDirty = true
+  private var lastOverlayUploadNanos = 0L
 
   private val quadVertices: FloatBuffer
   private val quadTexCoords: FloatBuffer
@@ -257,6 +259,7 @@ class VideoOverlayRenderer(
 
     GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, overlayTextureId)
     GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0)
+    overlayDirty = true
   }
 
   fun startVideo(videoPath: String, isVisible: Boolean) {
@@ -416,14 +419,19 @@ class VideoOverlayRenderer(
     val bmp = overlayBitmap
     val canvas = overlayCanvas
     if (bmp != null && canvas != null) {
-      bmp.eraseColor(Color.TRANSPARENT)
-      logRenderer.draw(canvas, frameTimeNanos)
+      val nowNanos = frameTimeNanos
+      val shouldUpload = overlayDirty || (nowNanos - lastOverlayUploadNanos >= 120_000_000L)
+      GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, overlayTextureId)
+      if (shouldUpload) {
+        bmp.eraseColor(Color.TRANSPARENT)
+        val needsMore = logRenderer.draw(canvas, nowNanos)
+        GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, bmp)
+        overlayDirty = needsMore
+        lastOverlayUploadNanos = nowNanos
+      }
 
       GLES20.glEnable(GLES20.GL_BLEND)
       GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
-
-      GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, overlayTextureId)
-      GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, bmp)
 
       GLES20.glUseProgram(overlayProgram)
       GLES20.glActiveTexture(GLES20.GL_TEXTURE0)

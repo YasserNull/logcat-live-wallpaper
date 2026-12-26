@@ -24,6 +24,7 @@ class LogCatRenderer(
   ) {
     var wrapped: List<String>? = null
     var wrapWidth: Float = -1f
+    var alpha: Float = 0f
   }
 
   private val lines = ArrayDeque<LineEntry>()
@@ -34,13 +35,29 @@ class LogCatRenderer(
 
   @Volatile
   private var isAsleep = false
+
+  @Volatile
+  var isPaused: Boolean = false
   private var wakeupGraceFrames = 0
+  private var currentScrollVelocity = 0f
+  private var lastWrapWidth = 0f
 
   private val textPaint = Paint().apply {
     isAntiAlias = true
     isSubpixelText = true
   }
   private val bgPaint = Paint()
+  private val scanlinePaint = Paint().apply {
+    color = Color.argb(36, 0, 0, 0)
+    strokeWidth = 2f
+  }
+  private val vignettePaint = Paint()
+  private val headerPaint = Paint().apply {
+    isAntiAlias = true
+    isSubpixelText = true
+  }
+  private var lastVignetteW = 0f
+  private var lastVignetteH = 0f
   private var bgBitmap: Bitmap? = null
   private var animatedDrawable: Drawable? = null
 
@@ -116,12 +133,30 @@ class LogCatRenderer(
       }
     }
 
-    try {
-      bgBitmap = BitmapFactory.decodeFile(path)
-    } catch (_: Throwable) {
-      bgBitmap = null
-    }
+    bgBitmap = decodeSampledBitmap(path)
   }
+
+  private fun decodeSampledBitmap(path: String): Bitmap? = try {
+    val metrics = context.resources.displayMetrics
+    val reqWidth = maxOf(metrics.widthPixels, 1080)
+    val reqHeight = maxOf(metrics.heightPixels, 1920)
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    var inSampleSize = 1
+    if (bounds.outHeight > reqHeight || bounds.outWidth > reqWidth) {
+      val halfHeight = bounds.outHeight / 2
+      val halfWidth = bounds.outWidth / 2
+      while (halfHeight / inSampleSize >= reqHeight && halfWidth / inSampleSize >= reqWidth) {
+        inSampleSize *= 2
+      }
+    }
+    val decodeOptions = BitmapFactory.Options().apply { this.inSampleSize = inSampleSize }
+    BitmapFactory.decodeFile(path, decodeOptions)
+  } catch (_: Throwable) {
+    null
+  }
+
+  fun hasAnimatedBackground(): Boolean = animatedDrawable is Animatable || movie != null
 
   private fun releaseBackground() {
     (animatedDrawable as? Animatable)?.stop()
@@ -197,18 +232,23 @@ class LogCatRenderer(
       lastFontPath = settings.fontPath
     }
     textPaint.textSize = settings.fontSizeSp * context.resources.displayMetrics.density
-    lineHeight = textPaint.textSize * 1.25f
+    textPaint.letterSpacing = settings.letterSpacing.coerceIn(-0.05f, 0.25f)
+    lineHeight = textPaint.textSize * settings.lineSpacingMultiplier.coerceIn(0.9f, 2.2f)
+
+    if (settings.textShadow) {
+      val shadowRadius = (textPaint.textSize * 0.22f).coerceIn(1.5f, 8f)
+      val shadowOffset = (textPaint.textSize * 0.08f).coerceIn(1f, 3f)
+      textPaint.setShadowLayer(shadowRadius, 0f, shadowOffset, 0xCC000000.toInt())
+    } else {
+      textPaint.clearShadowLayer()
+    }
 
     textPaint.getFontMetrics(cachedFontMetrics)
     val padding = 8f
     cachedTopInset = padding + maxOf(0f, -cachedFontMetrics.ascent - lineHeight)
     cachedBottomInset = padding + maxOf(0f, cachedFontMetrics.descent)
 
-    parsedBackgroundColor = try {
-      Color.parseColor(settings.backgroundColor)
-    } catch (_: Exception) {
-      Color.BLACK
-    }
+    parsedBackgroundColor = com.yassernull.logcatlivewallpaper.utils.parseColorSafe(settings.backgroundColor, Color.BLACK)
 
     parsedColorVerbose = parseColorOrDefault(settings.colorVerbose, Preferences.DEFAULT_COLOR_VERBOSE)
     parsedColorDebug = parseColorOrDefault(settings.colorDebug, Preferences.DEFAULT_COLOR_DEBUG)
@@ -227,50 +267,31 @@ class LogCatRenderer(
     }
   }
 
-  private fun parseColorOrDefault(colorStr: String, defaultColor: String): Int = try {
-    Color.parseColor(colorStr)
-  } catch (_: Exception) {
-    try {
-      Color.parseColor(defaultColor)
-    } catch (_: Exception) {
-      Color.BLACK
-    }
+  private fun parseColorOrDefault(colorStr: String, defaultColor: String): Int {
+    val fallback = com.yassernull.logcatlivewallpaper.utils.parseColorSafe(defaultColor, Color.BLACK)
+    return com.yassernull.logcatlivewallpaper.utils.parseColorSafe(colorStr, fallback)
   }
 
-  private fun loadTypeface(path: String): Typeface = when (path) {
-    Preferences.FONT_CGA, "" -> {
-      Typeface.createFromAsset(context.assets, "mx437_acer710_cga.ttf")
+  private fun loadTypeface(path: String): Typeface {
+    if (path.isEmpty()) {
+      return runCatching { Typeface.createFromAsset(context.assets, "mx437_acer710_cga.ttf") }
+        .getOrElse { Typeface.DEFAULT }
     }
-    Preferences.FONT_DEFAULT -> Typeface.DEFAULT
-    Preferences.FONT_UBUNTU -> {
-      runCatching {
-        Typeface.createFromAsset(context.assets, "ubuntu.ttf")
-      }.getOrElse {
-        Typeface.create("ubuntu", Typeface.NORMAL)
-      }
+    val builtIn = BuiltInFonts.findById(path)
+    if (builtIn != null) {
+      val assetPath = builtIn.assetPath ?: return Typeface.DEFAULT
+      return runCatching { Typeface.createFromAsset(context.assets, assetPath) }
+        .getOrElse { Typeface.DEFAULT }
     }
-    else ->
-      if (path.isNotEmpty()) {
-        runCatching { Typeface.createFromFile(path) }.getOrElse { Typeface.DEFAULT }
-      } else {
-        Typeface.DEFAULT
-      }
+    return runCatching { Typeface.createFromFile(path) }.getOrElse { Typeface.DEFAULT }
   }
 
   fun enqueueLine(line: String) {
+    if (isAsleep) return
     val sanitized = if (line.length > 1000) line.substring(0, 1000) else line
+    if (!LogLineParser.isLevelVisible(sanitized, settings.visibleLevels)) return
     val color = lineColor(sanitized)
     val entry = LineEntry(sanitized, color)
-
-    if (isAsleep) {
-      synchronized(lines) {
-        while (lines.size >= maxLines) {
-          lines.removeFirst()
-        }
-        lines.add(entry)
-      }
-      return
-    }
 
     pendingEntries.add(entry)
     if (pendingCount.incrementAndGet() > maxPendingLines) {
@@ -299,26 +320,7 @@ class LogCatRenderer(
     (animatedDrawable as? Animatable)?.start()
   }
 
-  private fun extractPriority(line: String): Char? {
-    val len = line.length
-    var i = 0
-    while (i < len) {
-      val c = line[i]
-      if (c == 'V' || c == 'D' || c == 'I' || c == 'W' || c == 'E' || c == 'F' || c == 'S') {
-        val isStart = (i == 0 || line[i - 1].isWhitespace())
-        if (isStart && i + 1 < len) {
-          val next = line[i + 1]
-          if (next == '/' || next.isWhitespace()) {
-            return c
-          }
-        }
-      }
-      i++
-    }
-    return null
-  }
-
-  private fun lineColor(line: String): Int = when (extractPriority(line)) {
+  private fun lineColor(line: String): Int = when (LogLineParser.extractPriority(line)) {
     'V' -> parsedColorVerbose
     'D' -> parsedColorDebug
     'I' -> parsedColorInfo
@@ -359,6 +361,8 @@ class LogCatRenderer(
     return cachedLogArea
   }
 
+  private fun entrySpacingPx(): Float = if (settings.blankLineBetweenEntries) lineHeight else 0f
+
   private fun appendNextPendingLine(
     maxWidth: Float,
     maxVisibleLines: Int,
@@ -366,37 +370,28 @@ class LogCatRenderer(
   ) {
     if (lineHeight <= 0f || (!force && scrollOffset < 0f) || pendingEntries.isEmpty()) return
 
-    val currentPendingSize = pendingCount.get()
-    val batchSize = if (currentPendingSize > 40) 2 else 1
-
-    var totalLinesAdded = 0
-    var totalHeightAdded = 0f
-
-    for (i in 0 until batchSize) {
-      val entry = pendingEntries.poll() ?: break
-      pendingCount.decrementAndGet()
-      val count =
-        if (settings.wrapWord && maxWidth > 0) {
-          getWrappedLines(entry, maxWidth).size
-        } else {
-          1
-        }
-      while (lines.size >= maxVisibleLines) {
-        lines.removeFirst()
+    val entry = pendingEntries.poll() ?: return
+    pendingCount.updateAndGet { (it - 1).coerceAtLeast(0) }
+    entry.alpha = if (settings.fadeInLines) 0f else 1f
+    val count =
+      if (settings.wrapWord && maxWidth > 0) {
+        getWrappedLines(entry, maxWidth).size
+      } else {
+        1
       }
-      lines.add(entry)
-      totalLinesAdded++
-      totalHeightAdded += count * lineHeight
+    val hasExisting = lines.isNotEmpty()
+    while (lines.size >= maxVisibleLines) {
+      lines.removeFirst()
     }
+    lines.add(entry)
 
-    if (totalLinesAdded > 0) {
-      scrollOffset =
-        if (settings.scrollMode == Preferences.SCROLL_MODE_TERMINAL) {
-          0f
-        } else {
-          -totalHeightAdded
-        }
-    }
+    val addedHeight = count * lineHeight + if (hasExisting) entrySpacingPx() else 0f
+    scrollOffset =
+      if (settings.scrollMode == Preferences.SCROLL_MODE_TERMINAL) {
+        0f
+      } else {
+        -addedHeight
+      }
   }
 
   private fun getWrappedLines(
@@ -419,14 +414,14 @@ class LogCatRenderer(
     val w = canvas.width.toFloat()
     val h = canvas.height.toFloat()
 
-    val targetFrameDuration = 1f / 120f
+    val targetFrameDuration = 1f / 60f
     val rawDelta = if (lastFrameTimeNanos == 0L || wakeupGraceFrames > 0) {
       if (wakeupGraceFrames > 0) wakeupGraceFrames--
       targetFrameDuration
     } else {
       (frameTimeNanos - lastFrameTimeNanos) / 1_000_000_000f
     }
-    val deltaTime = rawDelta.coerceIn(0.001f, 0.018f)
+    val deltaTime = rawDelta.coerceIn(0.001f, 0.05f)
     lastFrameTimeNanos = frameTimeNanos
 
     // Background
@@ -500,118 +495,363 @@ class LogCatRenderer(
       canvas.drawRect(0f, 0f, w, h, bgPaint)
     }
 
+    val dim = settings.backgroundDim.coerceIn(0f, 0.85f)
+    if (dim > 0.005f) {
+      bgPaint.color = Color.argb((dim * 255f).toInt().coerceIn(0, 220), 0, 0, 0)
+      canvas.drawRect(0f, 0f, w, h, bgPaint)
+    }
+
     synchronized(lines) {
+      val density = context.resources.displayMetrics.density
       val area = updateLogArea(w, h)
-      val padding = 8f
-      val topInset = cachedTopInset
+      val padding = settings.horizontalPaddingDp.coerceIn(0f, 48f) * density
+      val headerHeight = if (settings.showHeader) lineHeight * 1.45f else 0f
+      val topInset = cachedTopInset + headerHeight
       val bottomInset = cachedBottomInset
       val contentWidth = (area.width() - 2 * padding).coerceAtLeast(1f)
       val contentHeight = (area.height() - topInset - bottomInset).coerceAtLeast(lineHeight)
       val maxWidth = contentWidth.coerceAtLeast(100f)
+      if (maxWidth != lastWrapWidth) {
+        lastWrapWidth = maxWidth
+      }
+      val effectiveLineStep = lineHeight + entrySpacingPx()
       val maxVisibleLines =
-        if (lineHeight > 0f) {
-          maxOf(maxLines, kotlin.math.ceil(contentHeight / lineHeight).toInt() + 4)
+        if (effectiveLineStep > 0f) {
+          maxOf(maxLines, kotlin.math.ceil(contentHeight / effectiveLineStep).toInt() + 6)
         } else {
           maxLines
         }
 
-      if (settings.scrollMode == Preferences.SCROLL_MODE_SMOOTH) {
-        val currentPending = pendingCount.get()
-        val targetMultiplier = when {
-          currentPending <= 3 -> 1.0f
-          currentPending <= 20 -> 1.0f + (currentPending - 3) * 0.1f
-          else -> 2.7f + (currentPending - 20) * 0.05f
-        }.coerceIn(1.0f, 4.0f)
+      if (!isPaused) {
+        if (settings.scrollMode == Preferences.SCROLL_MODE_SMOOTH) {
+          val currentPending = pendingCount.get()
+          val hasBacklog = scrollOffset < 0f || currentPending > 0
+          val baseSpeed = lineHeight * settings.scrollSpeed * 1.5f
+          val backlogBoost = when {
+            currentPending <= 2 -> 1.0f
+            currentPending <= 15 -> 1.0f + (currentPending - 2) * 0.12f
+            else -> 2.56f + (currentPending - 15) * 0.06f
+          }.coerceIn(1.0f, 4.5f)
 
-        val lerpFactor = (deltaTime * 8f).coerceIn(0.01f, 1.0f)
-        smoothedSpeedMultiplier += (targetMultiplier - smoothedSpeedMultiplier) * lerpFactor
+          val targetVelocity = if (hasBacklog) baseSpeed * backlogBoost else 0f
+          val response = if (hasBacklog) 7.5f else 10f
+          val velocityLerp = (1f - kotlin.math.exp(-response * deltaTime)).coerceIn(0f, 1f)
+          currentScrollVelocity += (targetVelocity - currentScrollVelocity) * velocityLerp
 
-        var step = (lineHeight * settings.scrollSpeed * deltaTime * 1.5f * smoothedSpeedMultiplier).coerceAtLeast(0.1f * deltaTime)
-
-        var iterations = 0
-        while (step > 0f && (scrollOffset < 0f || pendingEntries.isNotEmpty()) && iterations < 3) {
-          iterations++
-          if (scrollOffset < 0f) {
-            val remaining = -scrollOffset
-            if (step >= remaining) {
-              scrollOffset = 0f
-              step -= remaining
+          var step = (currentScrollVelocity * deltaTime).coerceAtLeast(if (hasBacklog) 0.5f * deltaTime else 0f)
+          var iterations = 0
+          while (step > 0f && (scrollOffset < 0f || pendingEntries.isNotEmpty()) && iterations < 4) {
+            iterations++
+            if (scrollOffset < 0f) {
+              val remaining = -scrollOffset
+              if (step >= remaining) {
+                scrollOffset = 0f
+                step -= remaining
+              } else {
+                scrollOffset += step
+                step = 0f
+              }
             } else {
-              scrollOffset += step
-              step = 0f
-            }
-          } else {
-            appendNextPendingLine(maxWidth, maxVisibleLines)
-            if (scrollOffset >= 0f) {
-              break
+              appendNextPendingLine(maxWidth, maxVisibleLines)
+              if (scrollOffset >= 0f) {
+                break
+              }
             }
           }
-        }
-      } else if (settings.scrollMode == Preferences.SCROLL_MODE_TERMINAL) {
-        scrollOffset = 0f
-        terminalScrollProgress += lineHeight * settings.scrollSpeed * deltaTime * 1.5f
-        while (terminalScrollProgress >= lineHeight && pendingEntries.isNotEmpty()) {
-          terminalScrollProgress -= lineHeight
-          appendNextPendingLine(maxWidth, maxVisibleLines, force = true)
-        }
-        if (pendingEntries.isEmpty()) {
-          terminalScrollProgress = 0f
+          // Settle gently when no new lines are queued and remaining distance is tiny
+          if (pendingEntries.isEmpty() && scrollOffset < 0f && -scrollOffset < 0.25f) {
+            scrollOffset = 0f
+            currentScrollVelocity = 0f
+          }
+        } else if (settings.scrollMode == Preferences.SCROLL_MODE_TERMINAL) {
+          scrollOffset = 0f
+          currentScrollVelocity = 0f
+          terminalScrollProgress += lineHeight * settings.scrollSpeed * deltaTime * 1.5f
+          while (terminalScrollProgress >= lineHeight && pendingEntries.isNotEmpty()) {
+            terminalScrollProgress -= lineHeight
+            appendNextPendingLine(maxWidth, maxVisibleLines, force = true)
+          }
+          if (pendingEntries.isEmpty()) {
+            terminalScrollProgress = 0f
+          }
         }
       }
 
-      removeOffscreenLines(area.height())
-
-      if (lines.isEmpty()) {
-        scrollOffset = 0f
-        return pendingEntries.isNotEmpty()
+      val fadeInRate = if (settings.fadeInLines) deltaTime / 0.18f else 1f
+      var anyFading = false
+      if (!isPaused) {
+        for (entry in lines) {
+          if (entry.alpha < 1f) {
+            entry.alpha = (entry.alpha + fadeInRate).coerceAtMost(1f)
+            if (entry.alpha < 1f) anyFading = true
+          }
+        }
       }
+
+      removeOffscreenLines(contentHeight, maxWidth)
+
+      val baseOpacity = settings.textOpacity.coerceIn(0.2f, 1.0f)
+      val edgeFadeEnabled = settings.edgeFade
+      val topFadeZone = minOf(lineHeight * 3f, contentHeight * 0.22f).coerceAtLeast(1f)
+      val bottomFadeZone =
+        if (settings.scrollMode == Preferences.SCROLL_MODE_SMOOTH) {
+          minOf(lineHeight * 1.1f, contentHeight * 0.1f).coerceAtLeast(1f)
+        } else {
+          0f
+        }
+      val entryGap = entrySpacingPx()
+      val isTopDown = settings.scrollDirection == Preferences.SCROLL_DIR_TOP_DOWN
+      val cursorVisibleNow = settings.showCursor && ((frameTimeNanos / 530_000_000L) % 2L == 0L)
 
       canvas.save()
       canvas.rotate(settings.logRotation, area.centerX(), area.centerY())
+
+      if (settings.showHeader) {
+        headerPaint.typeface = textPaint.typeface
+        headerPaint.textSize = textPaint.textSize * 0.92f
+        val hdrAlpha = (baseOpacity * 215f).toInt().coerceIn(0, 255)
+        headerPaint.color = (parsedColorDebug and 0x00FFFFFF) or (hdrAlpha shl 24)
+        val cmdLabel = if (settings.demoMode) "demo --boot-stream" else settings.logcatCommand.ifBlank { Preferences.DEFAULT_LOGCAT_COMMAND }
+        val statusSuffix = if (isPaused) " [PAUSED]" else ""
+        val hdrText = "root@android:~$ $cmdLabel$statusSuffix"
+        val hdrBaseline = area.top + cachedTopInset + headerHeight * 0.62f
+        canvas.drawText(hdrText, area.left + padding, hdrBaseline, headerPaint)
+        headerPaint.color = Color.argb((baseOpacity * 70f).toInt().coerceIn(0, 120), 255, 255, 255)
+        canvas.drawLine(
+          area.left + padding,
+          area.top + topInset - 2f,
+          area.right - padding,
+          area.top + topInset - 2f,
+          headerPaint,
+        )
+      }
+
+      if (lines.isEmpty()) {
+        canvas.restore()
+        if (settings.crtScanlines) drawScanlines(canvas, w, h)
+        if (settings.vignette) drawVignette(canvas, w, h)
+        scrollOffset = 0f
+        return (!isPaused && pendingEntries.isNotEmpty()) || settings.showCursor
+      }
+
       canvas.clipRect(area.left + padding, area.top + topInset, area.right - padding, area.bottom - bottomInset)
       canvas.translate(area.left, area.top + topInset)
-      var y = contentHeight - scrollOffset
-      for (idx in lines.indices.reversed()) {
-        if (y < -lineHeight) break
 
-        val entry = lines[idx]
-        textPaint.color = entry.color
-
-        if (settings.wrapWord) {
-          val wrapped = getWrappedLines(entry, maxWidth)
-          for (wIdx in wrapped.indices.reversed()) {
-            if (y <= contentHeight + lineHeight && y >= -lineHeight) {
-              canvas.drawText(wrapped[wIdx], padding, y, textPaint)
+      if (isTopDown) {
+        var y = lineHeight + scrollOffset
+        for (idx in lines.indices.reversed()) {
+          if (y > contentHeight + lineHeight) break
+          val entry = lines[idx]
+          val isLatest = idx == lines.lastIndex
+          val baseColor = entry.color
+          val baseColorAlpha = Color.alpha(baseColor)
+          val entryAlphaFactor = baseOpacity * entry.alpha
+          if (settings.wrapWord) {
+            val wrapped = getWrappedLines(entry, maxWidth)
+            for (wIdx in wrapped.indices) {
+              if (y <= contentHeight + lineHeight && y >= -lineHeight) {
+                val edgeFactor = computeEdgeFadeFactor(y, contentHeight, topFadeZone, bottomFadeZone, edgeFadeEnabled)
+                val finalAlpha = (baseColorAlpha * entryAlphaFactor * edgeFactor).toInt().coerceIn(0, 255)
+                if (finalAlpha > 0) {
+                  val suffix = if (isLatest && wIdx == wrapped.lastIndex && cursorVisibleNow) " █" else ""
+                  drawStyledLine(canvas, wrapped[wIdx] + suffix, padding, contentWidth, y, baseColor, finalAlpha)
+                }
+              }
+              if (wIdx < wrapped.lastIndex) y += lineHeight
             }
-            if (wIdx > 0) y -= lineHeight
+          } else {
+            if (y <= contentHeight + lineHeight && y >= -lineHeight) {
+              val edgeFactor = computeEdgeFadeFactor(y, contentHeight, topFadeZone, bottomFadeZone, edgeFadeEnabled)
+              val finalAlpha = (baseColorAlpha * entryAlphaFactor * edgeFactor).toInt().coerceIn(0, 255)
+              if (finalAlpha > 0) {
+                val suffix = if (isLatest && cursorVisibleNow) " █" else ""
+                drawStyledLine(canvas, entry.text + suffix, padding, contentWidth, y, baseColor, finalAlpha)
+              }
+            }
           }
-        } else {
-          if (y <= contentHeight + lineHeight && y >= -lineHeight) {
-            canvas.drawText(entry.text, padding, y, textPaint)
-          }
+          y += lineHeight + entryGap
         }
-        y -= lineHeight
+      } else {
+        var y = contentHeight - scrollOffset
+        for (idx in lines.indices.reversed()) {
+          if (y < -lineHeight) break
+          val entry = lines[idx]
+          val isLatest = idx == lines.lastIndex
+          val baseColor = entry.color
+          val baseColorAlpha = Color.alpha(baseColor)
+          val entryAlphaFactor = baseOpacity * entry.alpha
+          if (settings.wrapWord) {
+            val wrapped = getWrappedLines(entry, maxWidth)
+            for (wIdx in wrapped.indices.reversed()) {
+              if (y <= contentHeight + lineHeight && y >= -lineHeight) {
+                val edgeFactor = computeEdgeFadeFactor(y, contentHeight, topFadeZone, bottomFadeZone, edgeFadeEnabled)
+                val finalAlpha = (baseColorAlpha * entryAlphaFactor * edgeFactor).toInt().coerceIn(0, 255)
+                if (finalAlpha > 0) {
+                  val suffix = if (isLatest && wIdx == wrapped.lastIndex && cursorVisibleNow) " █" else ""
+                  drawStyledLine(canvas, wrapped[wIdx] + suffix, padding, contentWidth, y, baseColor, finalAlpha)
+                }
+              }
+              if (wIdx > 0) y -= lineHeight
+            }
+          } else {
+            if (y <= contentHeight + lineHeight && y >= -lineHeight) {
+              val edgeFactor = computeEdgeFadeFactor(y, contentHeight, topFadeZone, bottomFadeZone, edgeFadeEnabled)
+              val finalAlpha = (baseColorAlpha * entryAlphaFactor * edgeFactor).toInt().coerceIn(0, 255)
+              if (finalAlpha > 0) {
+                val suffix = if (isLatest && cursorVisibleNow) " █" else ""
+                drawStyledLine(canvas, entry.text + suffix, padding, contentWidth, y, baseColor, finalAlpha)
+              }
+            }
+          }
+          y -= lineHeight + entryGap
+        }
       }
       canvas.restore()
 
-      return scrollOffset < -0.01f || pendingEntries.isNotEmpty()
+      if (settings.crtScanlines) {
+        drawScanlines(canvas, w, h)
+      }
+      if (settings.vignette) {
+        drawVignette(canvas, w, h)
+      }
+
+      return (!isPaused && (scrollOffset < -0.01f || pendingEntries.isNotEmpty() || anyFading)) || settings.showCursor
     }
   }
 
-  private fun removeOffscreenLines(canvasHeight: Float) {
+  private fun computeAlignedX(
+    text: String,
+    padding: Float,
+    contentWidth: Float,
+  ): Float = when (settings.textAlign) {
+    Preferences.TEXT_ALIGN_CENTER -> {
+      val tw = textPaint.measureText(text)
+      padding + ((contentWidth - tw) * 0.5f).coerceAtLeast(0f)
+    }
+    Preferences.TEXT_ALIGN_RIGHT -> {
+      val tw = textPaint.measureText(text)
+      padding + (contentWidth - tw).coerceAtLeast(0f)
+    }
+    else -> padding
+  }
+
+  private fun drawStyledLine(
+    canvas: Canvas,
+    line: String,
+    padding: Float,
+    contentWidth: Float,
+    y: Float,
+    baseColor: Int,
+    finalAlpha: Int,
+  ) {
+    val startX = computeAlignedX(line, padding, contentWidth)
+    val rgb = baseColor and 0x00FFFFFF
+    if (!settings.syntaxHighlight) {
+      textPaint.color = rgb or (finalAlpha shl 24)
+      canvas.drawText(line, startX, y, textPaint)
+      return
+    }
+    val seg = LogLineParser.parseSegments(line)
+    if (seg.badge.isEmpty()) {
+      textPaint.color = rgb or (finalAlpha shl 24)
+      canvas.drawText(line, startX, y, textPaint)
+      return
+    }
+    var x = startX
+    if (seg.prefix.isNotEmpty()) {
+      val prefixAlpha = (finalAlpha * 0.55f).toInt().coerceIn(0, 255)
+      textPaint.color = (parsedColorInfo and 0x00FFFFFF) or (prefixAlpha shl 24)
+      canvas.drawText(seg.prefix, x, y, textPaint)
+      x += textPaint.measureText(seg.prefix)
+    }
+    textPaint.color = rgb or (finalAlpha shl 24)
+    val wasFakeBold = textPaint.isFakeBoldText
+    textPaint.isFakeBoldText = true
+    canvas.drawText(seg.badge, x, y, textPaint)
+    x += textPaint.measureText(seg.badge)
+    textPaint.isFakeBoldText = wasFakeBold
+
+    textPaint.color = rgb or ((finalAlpha * 0.92f).toInt().coerceIn(0, 255) shl 24)
+    canvas.drawText(seg.tag, x, y, textPaint)
+    x += textPaint.measureText(seg.tag)
+
+    val msgAlpha = (finalAlpha * 0.80f).toInt().coerceIn(0, 255)
+    textPaint.color = (parsedColorInfo and 0x00FFFFFF) or (msgAlpha shl 24)
+    canvas.drawText(seg.message, x, y, textPaint)
+  }
+
+  private fun drawScanlines(canvas: Canvas, w: Float, h: Float) {
+    val step = 6f
+    var y = 0f
+    while (y < h) {
+      canvas.drawLine(0f, y, w, y, scanlinePaint)
+      y += step
+    }
+  }
+
+  private fun drawVignette(canvas: Canvas, w: Float, h: Float) {
+    if (w <= 0f || h <= 0f) return
+    if (w != lastVignetteW || h != lastVignetteH) {
+      lastVignetteW = w
+      lastVignetteH = h
+      val radius = maxOf(w, h) * 0.72f
+      vignettePaint.shader = RadialGradient(
+        w * 0.5f,
+        h * 0.5f,
+        radius,
+        intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, Color.argb(145, 0, 0, 0)),
+        floatArrayOf(0f, 0.52f, 1f),
+        Shader.TileMode.CLAMP,
+      )
+    }
+    canvas.drawRect(0f, 0f, w, h, vignettePaint)
+  }
+
+  private fun computeEdgeFadeFactor(
+    y: Float,
+    contentHeight: Float,
+    topFadeZone: Float,
+    bottomFadeZone: Float,
+    enabled: Boolean,
+  ): Float {
+    if (!enabled) return 1f
+    val topFactor = if (y < topFadeZone) (y / topFadeZone).coerceIn(0f, 1f) else 1f
+    val bottomFactor = if (bottomFadeZone > 0f && y > contentHeight - bottomFadeZone) {
+      ((contentHeight + lineHeight * 0.4f - y) / (bottomFadeZone + lineHeight * 0.4f)).coerceIn(0f, 1f)
+    } else {
+      1f
+    }
+    return topFactor * bottomFactor
+  }
+
+  private fun removeOffscreenLines(contentHeight: Float, maxWidth: Float) {
     if (lineHeight <= 0f || lines.isEmpty()) return
-    while (lines.isNotEmpty()) {
-      val oldestIndex = 0
-      val newestToOldestOffset = lines.lastIndex - oldestIndex
-      val oldestY = canvasHeight - scrollOffset - newestToOldestOffset * lineHeight
-      if (oldestY >= -lineHeight) break
-      lines.removeFirst()
+    val entryGap = entrySpacingPx()
+    var y = contentHeight - scrollOffset
+    var keepFromIndex = 0
+    for (idx in lines.indices.reversed()) {
+      val entry = lines[idx]
+      val lineCount =
+        if (settings.wrapWord && maxWidth > 0f) {
+          getWrappedLines(entry, maxWidth).size
+        } else {
+          1
+        }
+      y -= lineCount * lineHeight + entryGap
+      if (y < -lineHeight * 2f) {
+        keepFromIndex = idx
+        break
+      }
+    }
+    repeat(keepFromIndex) {
+      if (lines.isNotEmpty()) lines.removeFirst()
     }
   }
 
   fun resetFrameClock() {
     lastFrameTimeNanos = 0L
     smoothedSpeedMultiplier = 1.0f
+    currentScrollVelocity = 0f
     wakeupGraceFrames = 5
   }
 
@@ -668,6 +908,7 @@ class LogCatRenderer(
       terminalScrollProgress = 0f
       lastFrameTimeNanos = 0L
       smoothedSpeedMultiplier = 1.0f
+      currentScrollVelocity = 0f
       wakeupGraceFrames = 0
     }
   }

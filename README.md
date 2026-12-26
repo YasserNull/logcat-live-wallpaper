@@ -31,7 +31,7 @@ Use a low scroll speed, around `0.1` to `5`, because fast-moving text can make t
 - **Android Version**: `6.0` or higher.
 - **Shizuku or Root**: *LogCat Live Wallpaper* needs Shizuku or Root permission to access the full Logcat output, but they are optional. The app will still work without them with limited log access.
 ## Installation
-You can download and install Shappky via one of the following methods:
+You can download and install LogCat Live Wallpaper via one of the following methods:
 **GitHub Releases**: Download the latest APK from the [Releases page](https://github.com/YasserNull/logcat-live-wallpaper/releases).
 ## License
 LogCat Live Wallpaper is licensed under the [GNU General Public License v3.0](LICENSE).
