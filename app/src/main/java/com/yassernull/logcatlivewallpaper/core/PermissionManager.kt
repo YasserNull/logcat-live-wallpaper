@@ -184,6 +184,7 @@ object PermissionManager {
   }
 
   private fun startShizukuCommand(command: String): LogcatHandle? = try {
+    val cmd = command.ifBlank { Preferences.DEFAULT_LOGCAT_COMMAND }
     val method =
       Shizuku::class.java.getDeclaredMethod(
         "newProcess",
@@ -195,14 +196,17 @@ object PermissionManager {
     val process =
       method.invoke(
         null,
-        arrayOf("sh", "-c", command.ifBlank { Preferences.DEFAULT_LOGCAT_COMMAND }),
+        arrayOf("sh", "-c", cmd),
         null,
         null,
-      )
-    val inputStream = process::class.java.getMethod("getInputStream").invoke(process) as InputStream
+      ) ?: return startDirectCommand(cmd)
+    val getInputStreamMethod = process.javaClass.getMethod("getInputStream")
+    getInputStreamMethod.isAccessible = true
+    val inputStream = getInputStreamMethod.invoke(process) as InputStream
     LogcatHandle(inputStream, process)
-  } catch (_: Exception) {
-    null
+  } catch (e: Exception) {
+    android.util.Log.e("PermissionManager", "Shizuku newProcess failed, falling back to direct shell", e)
+    startDirectCommand(command)
   }
 
   private fun startRootCommand(command: String): LogcatHandle? = try {
@@ -213,8 +217,9 @@ object PermissionManager {
         command.ifBlank { Preferences.DEFAULT_LOGCAT_COMMAND },
       ).redirectErrorStream(true).start()
     LogcatHandle(process.inputStream, process)
-  } catch (_: Exception) {
-    null
+  } catch (e: Exception) {
+    android.util.Log.e("PermissionManager", "Root command failed, falling back to direct shell", e)
+    startDirectCommand(command)
   }
 
   class LogcatHandle(

@@ -38,7 +38,12 @@ import com.yassernull.logcatlivewallpaper.core.LogCatRenderer
 import com.yassernull.logcatlivewallpaper.core.PermissionManager
 import com.yassernull.logcatlivewallpaper.core.Preferences
 import com.yassernull.logcatlivewallpaper.core.SettingsBackup
-import com.yassernull.logcatlivewallpaper.ui.components.EffectsAndControlsSection
+import com.yassernull.logcatlivewallpaper.ui.components.AdvancedControlsSection
+import com.yassernull.logcatlivewallpaper.ui.components.EffectsVisualsSection
+import com.yassernull.logcatlivewallpaper.ui.components.ExpandableCategory
+import com.yassernull.logcatlivewallpaper.ui.components.SettingsRowButton
+import com.yassernull.logcatlivewallpaper.ui.components.SettingsSliderRow
+import com.yassernull.logcatlivewallpaper.ui.components.SettingsToggleItem
 import com.yassernull.logcatlivewallpaper.ui.dialogs.ColorPickerDialog
 import com.yassernull.logcatlivewallpaper.ui.dialogs.CommandEditorDialog
 import com.yassernull.logcatlivewallpaper.ui.dialogs.FontPickerDialog
@@ -559,258 +564,24 @@ class SettingsActivity : ComponentActivity() {
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
         ) {
-          SectionHeader(stringResource(R.string.settings_language))
-          Column {
-            Button(
-              onClick = { showLanguagePicker = true },
-              shape = RectangleShape,
-              colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-              ),
-              contentPadding = PaddingValues(0.dp),
-              modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-            ) {
-              Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.Start,
-              ) {
-                Text(
-                  text = stringResource(R.string.settings_language),
-                  style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                  text = languageLabel(language),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                )
-              }
-            }
-          }
-
-          SectionHeader(stringResource(R.string.settings_section_scroll))
-          Column {
-            Text(
-              text = stringResource(R.string.settings_scroll_speed, scrollSpeed),
-              style = MaterialTheme.typography.titleMedium,
-              modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+          ExpandableCategory(
+            title = "Appearance & Theme",
+            subtitle = "Theme presets, background color, dim, image or video",
+            initiallyExpanded = true,
+          ) {
+            SettingsRowButton(
+              title = stringResource(R.string.settings_theme_preset),
+              subtitle = stringResource(R.string.settings_theme_preset_summary),
+              onClick = { showThemePresetPicker = true },
             )
-            Slider(
-              value = scrollSpeed,
-              onValueChange = {
-                scrollSpeed = it
-                saveSettings()
-              },
-              valueRange = 0.5f..50.0f,
-              modifier = Modifier.padding(horizontal = 24.dp),
-            )
-          }
-          Column {
-            Button(
-              onClick = { showScrollModePicker = true },
-              shape = RectangleShape,
-              colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-              ),
-              contentPadding = PaddingValues(0.dp),
-              modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-            ) {
-              Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.Start,
-              ) {
-                Text(
-                  text = stringResource(R.string.settings_scroll_mode),
-                  style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                  text = when (scrollMode) {
-                    Preferences.SCROLL_MODE_TERMINAL -> stringResource(R.string.scroll_mode_terminal)
-                    else -> stringResource(R.string.scroll_mode_smooth)
-                  },
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                )
-              }
-            }
-          }
-          Column {
-            Button(
-              onClick = { showFpsCapPicker = true },
-              shape = RectangleShape,
-              colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-              ),
-              contentPadding = PaddingValues(0.dp),
-              modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-            ) {
-              Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.Start,
-              ) {
-                Text(
-                  text = stringResource(R.string.settings_fps_cap),
-                  style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                  text = if (targetFps == 0) stringResource(R.string.fps_auto) else "$targetFps FPS",
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                )
-              }
-            }
-          }
-          Column {
-            SettingsToggleRow(
-              title = stringResource(R.string.settings_edge_fade),
-              checked = edgeFade,
-              onCheckedChange = {
-                edgeFade = it
-                saveSettings()
-              },
-            )
-          }
-          Column {
-            SettingsToggleRow(
-              title = stringResource(R.string.settings_fade_in_lines),
-              checked = fadeInLines,
-              onCheckedChange = {
-                fadeInLines = it
-                saveSettings()
-              },
-            )
-          }
-
-          SectionHeader(stringResource(R.string.settings_section_font))
-          Column {
-            Text(
-              text = stringResource(R.string.settings_font_size, fontSize),
-              style = MaterialTheme.typography.titleMedium,
-              modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-            )
-            Slider(
-              value = fontSize.toFloat(),
-              onValueChange = {
-                fontSize = it.toInt().coerceIn(6, 32)
-                saveSettings()
-              },
-              valueRange = 6f..32f,
-              modifier = Modifier.padding(horizontal = 24.dp),
-            )
-          }
-          Column {
-            Text(
-              text = stringResource(R.string.settings_line_spacing, lineSpacingMultiplier),
-              style = MaterialTheme.typography.titleMedium,
-              modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-            )
-            Slider(
-              value = lineSpacingMultiplier,
-              onValueChange = {
-                lineSpacingMultiplier = it
-                saveSettings()
-              },
-              valueRange = 0.9f..2.2f,
-              modifier = Modifier.padding(horizontal = 24.dp),
-            )
-          }
-          Column {
-            Text(
-              text = stringResource(R.string.settings_letter_spacing, letterSpacing),
-              style = MaterialTheme.typography.titleMedium,
-              modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-            )
-            Slider(
-              value = letterSpacing,
-              onValueChange = {
-                letterSpacing = it
-                saveSettings()
-              },
-              valueRange = -0.05f..0.25f,
-              modifier = Modifier.padding(horizontal = 24.dp),
-            )
-          }
-          Column {
-            Text(
-              text = stringResource(R.string.settings_text_opacity, (textOpacity * 100).toInt()),
-              style = MaterialTheme.typography.titleMedium,
-              modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-            )
-            Slider(
-              value = textOpacity,
-              onValueChange = {
-                textOpacity = it
-                saveSettings()
-              },
-              valueRange = 0.2f..1.0f,
-              modifier = Modifier.padding(horizontal = 24.dp),
-            )
-          }
-          Column {
-            Button(
-              onClick = { showFontPicker = true },
-              shape = RectangleShape,
-              colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-              ),
-              contentPadding = PaddingValues(0.dp),
-              modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-            ) {
-              Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.Start,
-              ) {
-                Text(
-                  text = stringResource(R.string.settings_change_font),
-                  style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                  text = fontLabel(context, fontPath, customFontName),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                )
-              }
-            }
-          }
-          Column {
-            SettingsToggleRow(
-              title = stringResource(R.string.settings_wrap_word),
-              checked = wrapWord,
-              onCheckedChange = {
-                wrapWord = it
-                saveSettings()
-              },
-            )
-          }
-          Column {
-            SettingsToggleRow(
-              title = stringResource(R.string.settings_blank_line_between_entries),
-              checked = blankLineBetweenEntries,
-              onCheckedChange = {
-                blankLineBetweenEntries = it
-                saveSettings()
-              },
-            )
-          }
-          Column {
-            SettingsToggleRow(
-              title = stringResource(R.string.settings_text_shadow),
-              checked = textShadow,
-              onCheckedChange = {
-                textShadow = it
-                saveSettings()
-              },
-            )
-          }
-
-          SectionHeader(stringResource(R.string.settings_section_background))
-          Column {
             Button(
               onClick = {
-                sizePositionLauncher.launch(Intent(context, SizePositionActivity::class.java))
+                colorPickerTarget = "background"
+                val hsv = FloatArray(3)
+                Color.colorToHSV(parseColorSafe(backgroundColor, Color.BLACK), hsv)
+                colorPickerBrightness = hsv[2]
+                draftBackgroundHex = backgroundColor
+                showColorPicker = true
               },
               shape = RectangleShape,
               colors = ButtonDefaults.buttonColors(
@@ -818,36 +589,50 @@ class SettingsActivity : ComponentActivity() {
                 contentColor = MaterialTheme.colorScheme.onSurface,
               ),
               contentPadding = PaddingValues(0.dp),
-              modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+              modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
             ) {
-              Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.Start,
+              Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
               ) {
-                Text(
-                  text = stringResource(R.string.settings_change_size_position),
-                  style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                  text = "${logWidth.toInt()} x ${logHeight.toInt()}  ${logPositionX.toInt()}, ${logPositionY.toInt()}  ${logRotation.toInt()}",
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                )
-              }
-            }
-          }
-          val isVideoSelected = wallpaperVideo.isNotEmpty()
-          val isImageSelected = backgroundImage.isNotEmpty()
-          val disabledBgColor = androidx.compose.ui.graphics.Color(0xFF262626)
-          val disabledTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-
-          Column {
-            Button(
-              onClick = {
-                if (!isVideoSelected) {
-                  imagePickerLauncher.launch("image/*")
+                Column(
+                  modifier = Modifier.weight(1f),
+                  horizontalAlignment = Alignment.Start,
+                ) {
+                  Text(
+                    text = stringResource(R.string.settings_change_background_color),
+                    style = MaterialTheme.typography.titleMedium,
+                  )
+                  Text(
+                    text = backgroundColor,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                  )
                 }
+                Surface(
+                  color = androidx.compose.ui.graphics.Color(parseColorSafe(backgroundColor, Color.BLACK)),
+                  shape = CircleShape,
+                  modifier = Modifier.size(20.dp),
+                ) {}
+              }
+            }
+            SettingsSliderRow(
+              label = stringResource(R.string.settings_background_dim, (backgroundDim * 100).toInt()),
+              value = backgroundDim,
+              onValueChange = {
+                backgroundDim = it
+                saveSettings()
               },
+              valueRange = 0f..0.85f,
+            )
+
+            val isVideoSelected = wallpaperVideo.isNotEmpty()
+            val isImageSelected = backgroundImage.isNotEmpty()
+            val disabledBgColor = androidx.compose.ui.graphics.Color(0xFF262626)
+            val disabledTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+
+            Button(
+              onClick = { if (!isVideoSelected) imagePickerLauncher.launch("image/*") },
               enabled = !isVideoSelected,
               shape = RectangleShape,
               colors = ButtonDefaults.buttonColors(
@@ -857,16 +642,13 @@ class SettingsActivity : ComponentActivity() {
                 disabledContentColor = disabledTextColor,
               ),
               contentPadding = PaddingValues(0.dp),
-              modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+              modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
             ) {
               Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                Column(
-                  modifier = Modifier.weight(1f),
-                  horizontalAlignment = Alignment.Start,
-                ) {
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                   Text(
                     text = stringResource(R.string.settings_change_background_image),
                     style = MaterialTheme.typography.titleMedium,
@@ -891,14 +673,8 @@ class SettingsActivity : ComponentActivity() {
                 }
               }
             }
-          }
-          Column {
             Button(
-              onClick = {
-                if (!isImageSelected) {
-                  videoPickerLauncher.launch("video/*")
-                }
-              },
+              onClick = { if (!isImageSelected) videoPickerLauncher.launch("video/*") },
               enabled = !isImageSelected,
               shape = RectangleShape,
               colors = ButtonDefaults.buttonColors(
@@ -908,16 +684,13 @@ class SettingsActivity : ComponentActivity() {
                 disabledContentColor = disabledTextColor,
               ),
               contentPadding = PaddingValues(0.dp),
-              modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+              modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
             ) {
               Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                Column(
-                  modifier = Modifier.weight(1f),
-                  horizontalAlignment = Alignment.Start,
-                ) {
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                   Text(
                     text = stringResource(R.string.settings_wallpaper_video),
                     style = MaterialTheme.typography.titleMedium,
@@ -943,96 +716,216 @@ class SettingsActivity : ComponentActivity() {
               }
             }
           }
-          Column {
-            Button(
-              onClick = {
-                colorPickerTarget = "background"
-                val hsv = FloatArray(3)
-                Color.colorToHSV(parseColorSafe(backgroundColor, Color.BLACK), hsv)
-                colorPickerBrightness = hsv[2]
-                draftBackgroundHex = backgroundColor
-                showColorPicker = true
-              },
-              shape = RectangleShape,
-              colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-              ),
-              contentPadding = PaddingValues(0.dp),
-              modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-            ) {
-              Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Column(
-                  modifier = Modifier.weight(1f),
-                  horizontalAlignment = Alignment.Start,
-                ) {
-                  Text(
-                    text = stringResource(R.string.settings_change_background_color),
-                    style = MaterialTheme.typography.titleMedium,
-                  )
-                  Text(
-                    text = backgroundColor,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                  )
-                }
-                Surface(
-                  color = androidx.compose.ui.graphics.Color(parseColorSafe(backgroundColor, Color.BLACK)),
-                  shape = CircleShape,
-                  modifier = Modifier.size(20.dp),
-                ) {}
-              }
-            }
-          }
-          Column {
-            Text(
-              text = stringResource(R.string.settings_background_dim, (backgroundDim * 100).toInt()),
-              style = MaterialTheme.typography.titleMedium,
-              modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+
+          ExpandableCategory(
+            title = "Font & Typography",
+            subtitle = "${fontLabel(context, fontPath, customFontName)} · ${fontSize}sp",
+          ) {
+            SettingsRowButton(
+              title = stringResource(R.string.settings_change_font),
+              subtitle = fontLabel(context, fontPath, customFontName),
+              onClick = { showFontPicker = true },
             )
-            Slider(
-              value = backgroundDim,
+            SettingsSliderRow(
+              label = stringResource(R.string.settings_font_size, fontSize),
+              value = fontSize.toFloat(),
               onValueChange = {
-                backgroundDim = it
+                fontSize = it.toInt().coerceIn(6, 32)
                 saveSettings()
               },
-              valueRange = 0f..0.85f,
-              modifier = Modifier.padding(horizontal = 24.dp),
+              valueRange = 6f..32f,
+            )
+            SettingsSliderRow(
+              label = stringResource(R.string.settings_line_spacing, lineSpacingMultiplier),
+              value = lineSpacingMultiplier,
+              onValueChange = {
+                lineSpacingMultiplier = it
+                saveSettings()
+              },
+              valueRange = 0.9f..2.2f,
+            )
+            SettingsSliderRow(
+              label = stringResource(R.string.settings_letter_spacing, letterSpacing),
+              value = letterSpacing,
+              onValueChange = {
+                letterSpacing = it
+                saveSettings()
+              },
+              valueRange = -0.05f..0.25f,
+            )
+            SettingsSliderRow(
+              label = stringResource(R.string.settings_text_opacity, (textOpacity * 100).toInt()),
+              value = textOpacity,
+              onValueChange = {
+                textOpacity = it
+                saveSettings()
+              },
+              valueRange = 0.2f..1.0f,
+            )
+            SettingsToggleItem(stringResource(R.string.settings_wrap_word), wrapWord) {
+              wrapWord = it
+              saveSettings()
+            }
+            SettingsToggleItem(
+              stringResource(R.string.settings_blank_line_between_entries),
+              blankLineBetweenEntries,
+            ) {
+              blankLineBetweenEntries = it
+              saveSettings()
+            }
+            SettingsToggleItem(stringResource(R.string.settings_text_shadow), textShadow) {
+              textShadow = it
+              saveSettings()
+            }
+          }
+
+          ExpandableCategory(
+            title = "Scrolling & Motion",
+            subtitle = "Speed, mode, direction, edge fade, fade-in",
+          ) {
+            SettingsSliderRow(
+              label = stringResource(R.string.settings_scroll_speed, scrollSpeed),
+              value = scrollSpeed,
+              onValueChange = {
+                scrollSpeed = it
+                saveSettings()
+              },
+              valueRange = 0.5f..50.0f,
+            )
+            SettingsRowButton(
+              title = stringResource(R.string.settings_scroll_mode),
+              subtitle = when (scrollMode) {
+                Preferences.SCROLL_MODE_TERMINAL -> stringResource(R.string.scroll_mode_terminal)
+                else -> stringResource(R.string.scroll_mode_smooth)
+              },
+              onClick = { showScrollModePicker = true },
+            )
+            SettingsRowButton(
+              title = stringResource(R.string.settings_scroll_direction),
+              subtitle = when (scrollDirection) {
+                Preferences.SCROLL_DIR_TOP_DOWN -> stringResource(R.string.scroll_dir_top_down)
+                else -> stringResource(R.string.scroll_dir_bottom_up)
+              },
+              onClick = {
+                scrollDirection = if (scrollDirection == Preferences.SCROLL_DIR_BOTTOM_UP) {
+                  Preferences.SCROLL_DIR_TOP_DOWN
+                } else {
+                  Preferences.SCROLL_DIR_BOTTOM_UP
+                }
+                saveSettings()
+              },
+            )
+            SettingsToggleItem(stringResource(R.string.settings_edge_fade), edgeFade) {
+              edgeFade = it
+              saveSettings()
+            }
+            SettingsToggleItem(stringResource(R.string.settings_fade_in_lines), fadeInLines) {
+              fadeInLines = it
+              saveSettings()
+            }
+          }
+
+          ExpandableCategory(
+            title = "Effects & Layout",
+            subtitle = "Position, alignment, syntax highlight, CRT, cursor",
+          ) {
+            SettingsRowButton(
+              title = stringResource(R.string.settings_change_size_position),
+              subtitle = "${logWidth.toInt()} x ${logHeight.toInt()}  ${logPositionX.toInt()}, ${logPositionY.toInt()}  ${logRotation.toInt()}°",
+              onClick = {
+                sizePositionLauncher.launch(Intent(context, SizePositionActivity::class.java))
+              },
+            )
+            EffectsVisualsSection(
+              crtScanlines = crtScanlines,
+              vignette = vignette,
+              showCursor = showCursor,
+              showHeader = showHeader,
+              syntaxHighlight = syntaxHighlight,
+              textAlign = textAlign,
+              horizontalPaddingDp = horizontalPaddingDp,
+              onCrtScanlinesChanged = {
+                crtScanlines = it
+                saveSettings()
+              },
+              onVignetteChanged = {
+                vignette = it
+                saveSettings()
+              },
+              onShowCursorChanged = {
+                showCursor = it
+                saveSettings()
+              },
+              onShowHeaderChanged = {
+                showHeader = it
+                saveSettings()
+              },
+              onSyntaxHighlightChanged = {
+                syntaxHighlight = it
+                saveSettings()
+              },
+              onTextAlignChanged = {
+                textAlign = it
+                saveSettings()
+              },
+              onHorizontalPaddingChanged = {
+                horizontalPaddingDp = it
+                saveSettings()
+              },
             )
           }
 
-          SectionHeader(stringResource(R.string.settings_log_level_colors))
-          Column {
-            Button(
-              onClick = { showThemePresetPicker = true },
-              shape = RectangleShape,
-              colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-              ),
-              contentPadding = PaddingValues(0.dp),
-              modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-            ) {
-              Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.Start,
-              ) {
-                Text(
-                  text = stringResource(R.string.settings_theme_preset),
-                  style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                  text = stringResource(R.string.settings_theme_preset_summary),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                )
-              }
-            }
-          }
-          Column {
+          ExpandableCategory(
+            title = "Advanced",
+            subtitle = "Permissions, command, colors, FPS, gestures, backup",
+          ) {
+            SettingsRowButton(
+              title = stringResource(R.string.settings_language),
+              subtitle = languageLabel(language),
+              onClick = { showLanguagePicker = true },
+            )
+            SettingsRowButton(
+              title = stringResource(R.string.settings_permission),
+              subtitle = permissionLabel(context, permission),
+              onClick = { showPermissionPicker = true },
+            )
+            SettingsRowButton(
+              title = stringResource(R.string.settings_customize_command),
+              subtitle = logcatCommand.ifBlank { Preferences.DEFAULT_LOGCAT_COMMAND },
+              onClick = {
+                draftCommand = logcatCommand
+                showCommandEditor = true
+              },
+            )
+            SettingsRowButton(
+              title = stringResource(R.string.settings_fps_cap),
+              subtitle = if (targetFps == 0) stringResource(R.string.fps_auto) else "$targetFps FPS",
+              onClick = { showFpsCapPicker = true },
+            )
+            AdvancedControlsSection(
+              visibleLevels = visibleLevels,
+              demoMode = demoMode,
+              doubleTapAction = doubleTapAction,
+              pauseOnBatterySaver = pauseOnBatterySaver,
+              onVisibleLevelsChanged = {
+                visibleLevels = it
+                saveSettings()
+              },
+              onDemoModeChanged = {
+                demoMode = it
+                saveSettings()
+              },
+              onDoubleTapActionChanged = {
+                doubleTapAction = it
+                saveSettings()
+              },
+              onPauseOnBatterySaverChanged = {
+                pauseOnBatterySaver = it
+                saveSettings()
+              },
+            )
+
+            SectionHeader(stringResource(R.string.settings_log_level_colors))
             val logLevels = listOf(
               Triple("verbose", stringResource(R.string.settings_color_verbose), colorVerbose),
               Triple("debug", stringResource(R.string.settings_color_debug), colorDebug),
@@ -1042,7 +935,6 @@ class SettingsActivity : ComponentActivity() {
               Triple("fatal", stringResource(R.string.settings_color_fatal), colorFatal),
               Triple("silent", stringResource(R.string.settings_color_silent), colorSilent),
             )
-
             logLevels.forEach { (target, label, color) ->
               Button(
                 onClick = {
@@ -1059,20 +951,14 @@ class SettingsActivity : ComponentActivity() {
                   contentColor = MaterialTheme.colorScheme.onSurface,
                 ),
                 contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
               ) {
                 Row(
-                  modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
+                  modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
                   verticalAlignment = Alignment.CenterVertically,
                 ) {
-                  Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.Start,
-                  ) {
-                    Text(
-                      text = label,
-                      style = MaterialTheme.typography.titleMedium,
-                    )
+                  Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
+                    Text(text = label, style = MaterialTheme.typography.titleMedium)
                     Text(
                       text = color,
                       style = MaterialTheme.typography.bodySmall,
@@ -1087,277 +973,39 @@ class SettingsActivity : ComponentActivity() {
                 }
               }
             }
-          }
 
-          EffectsAndControlsSection(
-            crtScanlines = crtScanlines,
-            vignette = vignette,
-            showCursor = showCursor,
-            showHeader = showHeader,
-            syntaxHighlight = syntaxHighlight,
-            scrollDirection = scrollDirection,
-            textAlign = textAlign,
-            horizontalPaddingDp = horizontalPaddingDp,
-            visibleLevels = visibleLevels,
-            demoMode = demoMode,
-            doubleTapAction = doubleTapAction,
-            pauseOnBatterySaver = pauseOnBatterySaver,
-            onCrtScanlinesChanged = {
-              crtScanlines = it
-              saveSettings()
-            },
-            onVignetteChanged = {
-              vignette = it
-              saveSettings()
-            },
-            onShowCursorChanged = {
-              showCursor = it
-              saveSettings()
-            },
-            onShowHeaderChanged = {
-              showHeader = it
-              saveSettings()
-            },
-            onSyntaxHighlightChanged = {
-              syntaxHighlight = it
-              saveSettings()
-            },
-            onScrollDirectionChanged = {
-              scrollDirection = it
-              saveSettings()
-            },
-            onTextAlignChanged = {
-              textAlign = it
-              saveSettings()
-            },
-            onHorizontalPaddingChanged = {
-              horizontalPaddingDp = it
-              saveSettings()
-            },
-            onVisibleLevelsChanged = {
-              visibleLevels = it
-              saveSettings()
-            },
-            onDemoModeChanged = {
-              demoMode = it
-              saveSettings()
-            },
-            onDoubleTapActionChanged = {
-              doubleTapAction = it
-              saveSettings()
-            },
-            onPauseOnBatterySaverChanged = {
-              pauseOnBatterySaver = it
-              saveSettings()
-            },
-          )
-
-          SectionHeader(stringResource(R.string.settings_section_advanced))
-          Column {
-            Button(
-              onClick = {
-                draftCommand = logcatCommand
-                showCommandEditor = true
-              },
-              shape = RectangleShape,
-              colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-              ),
-              contentPadding = PaddingValues(0.dp),
-              modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-            ) {
-              Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.Start,
-              ) {
-                Text(
-                  text = stringResource(R.string.settings_customize_command),
-                  style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                  text = logcatCommand.ifBlank { Preferences.DEFAULT_LOGCAT_COMMAND },
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                )
-              }
-            }
-          }
-          Column {
-            Button(
-              onClick = { showPermissionPicker = true },
-              shape = RectangleShape,
-              colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-              ),
-              contentPadding = PaddingValues(0.dp),
-              modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-            ) {
-              Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.Start,
-              ) {
-                Text(
-                  text = stringResource(R.string.settings_permission),
-                  style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                  text = permissionLabel(context, permission),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                )
-              }
-            }
-          }
-
-          SectionHeader(stringResource(R.string.settings_section_backup))
-          Column {
-            Button(
-              onClick = {
-                exportSettingsLauncher.launch("logcat_wallpaper_settings.json")
-              },
-              shape = RectangleShape,
-              colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-              ),
-              contentPadding = PaddingValues(0.dp),
-              modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-            ) {
-              Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.Start,
-              ) {
-                Text(
-                  text = stringResource(R.string.settings_export),
-                  style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                  text = stringResource(R.string.settings_export_summary),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                )
-              }
-            }
-          }
-          Column {
-            Button(
-              onClick = {
-                importSettingsLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-              },
-              shape = RectangleShape,
-              colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-              ),
-              contentPadding = PaddingValues(0.dp),
-              modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-            ) {
-              Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.Start,
-              ) {
-                Text(
-                  text = stringResource(R.string.settings_import),
-                  style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                  text = stringResource(R.string.settings_import_summary),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                )
-              }
-            }
-          }
-          Column {
-            Button(
+            SectionHeader(stringResource(R.string.settings_section_backup))
+            SettingsRowButton(
+              title = stringResource(R.string.settings_export),
+              subtitle = stringResource(R.string.settings_export_summary),
+              onClick = { exportSettingsLauncher.launch("logcat_wallpaper_settings.json") },
+            )
+            SettingsRowButton(
+              title = stringResource(R.string.settings_import),
+              subtitle = stringResource(R.string.settings_import_summary),
+              onClick = { importSettingsLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+            )
+            SettingsRowButton(
+              title = stringResource(R.string.settings_reset_all),
+              subtitle = stringResource(R.string.settings_reset_all_summary),
               onClick = { showResetAllConfirm = true },
-              shape = RectangleShape,
-              colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-              ),
-              contentPadding = PaddingValues(0.dp),
-              modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-            ) {
-              Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.Start,
-              ) {
-                Text(
-                  text = stringResource(R.string.settings_reset_all),
-                  style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                  text = stringResource(R.string.settings_reset_all_summary),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                )
-              }
-            }
+            )
           }
 
-          SectionHeader(stringResource(R.string.settings_section_about))
-          Column {
-            Button(
-              onClick = {
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(urlDonate))
-                context.startActivity(intent)
-              },
-              shape = RectangleShape,
-              colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-              ),
-              contentPadding = PaddingValues(0.dp),
-              modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-            ) {
-              Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.Start,
-              ) {
-                Text(
-                  text = stringResource(R.string.menu_donate),
-                  style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                  text = stringResource(R.string.url_donate),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                )
-              }
-            }
-          }
-          Column {
-            Button(
-              onClick = {
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(urlSourceCode))
-                context.startActivity(intent)
-              },
-              shape = RectangleShape,
-              colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-              ),
-              contentPadding = PaddingValues(0.dp),
-              modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-            ) {
-              Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.Start,
-              ) {
-                Text(
-                  text = stringResource(R.string.menu_source_code),
-                  style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                  text = stringResource(R.string.url_source_code),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                )
-              }
-            }
+          ExpandableCategory(
+            title = stringResource(R.string.settings_section_about),
+            subtitle = "Donate & source code",
+          ) {
+            SettingsRowButton(
+              title = stringResource(R.string.menu_donate),
+              subtitle = stringResource(R.string.url_donate),
+              onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(urlDonate))) },
+            )
+            SettingsRowButton(
+              title = stringResource(R.string.menu_source_code),
+              subtitle = stringResource(R.string.url_source_code),
+              onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(urlSourceCode))) },
+            )
           }
         }
       }

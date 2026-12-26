@@ -9,13 +9,7 @@ object SettingsBackup {
   private const val BACKUP_VERSION = 1
 
   fun exportToJson(settings: Preferences.Settings): String {
-    val builtInFont = when (settings.fontPath) {
-      Preferences.FONT_CGA,
-      Preferences.FONT_DEFAULT,
-      Preferences.FONT_UBUNTU,
-      -> settings.fontPath
-      else -> Preferences.FONT_CGA
-    }
+    val builtInFont = if (BuiltInFonts.isBuiltIn(settings.fontPath)) settings.fontPath else Preferences.FONT_CGA
     return buildString {
       appendLine("{")
       appendLine("  \"version\": $BACKUP_VERSION,")
@@ -77,13 +71,7 @@ object SettingsBackup {
   ): Preferences.Settings? {
     val map = parseJsonObject(json) ?: return null
     val fontRaw = map.string("font_path")
-    val resolvedFontPath = when (fontRaw) {
-      Preferences.FONT_CGA,
-      Preferences.FONT_DEFAULT,
-      Preferences.FONT_UBUNTU,
-      -> fontRaw
-      else -> base.fontPath
-    }
+    val resolvedFontPath = if (fontRaw != null && BuiltInFonts.isBuiltIn(fontRaw)) fontRaw else base.fontPath
     val resolvedCustomFontName =
       if (resolvedFontPath == base.fontPath) base.customFontName else ""
 

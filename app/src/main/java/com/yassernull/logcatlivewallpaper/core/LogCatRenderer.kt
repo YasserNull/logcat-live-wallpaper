@@ -272,24 +272,18 @@ class LogCatRenderer(
     return com.yassernull.logcatlivewallpaper.utils.parseColorSafe(colorStr, fallback)
   }
 
-  private fun loadTypeface(path: String): Typeface = when (path) {
-    Preferences.FONT_CGA, "" -> {
-      Typeface.createFromAsset(context.assets, "mx437_acer710_cga.ttf")
+  private fun loadTypeface(path: String): Typeface {
+    if (path.isEmpty()) {
+      return runCatching { Typeface.createFromAsset(context.assets, "mx437_acer710_cga.ttf") }
+        .getOrElse { Typeface.DEFAULT }
     }
-    Preferences.FONT_DEFAULT -> Typeface.DEFAULT
-    Preferences.FONT_UBUNTU -> {
-      runCatching {
-        Typeface.createFromAsset(context.assets, "ubuntu.ttf")
-      }.getOrElse {
-        Typeface.create("ubuntu", Typeface.NORMAL)
-      }
+    val builtIn = BuiltInFonts.findById(path)
+    if (builtIn != null) {
+      val assetPath = builtIn.assetPath ?: return Typeface.DEFAULT
+      return runCatching { Typeface.createFromAsset(context.assets, assetPath) }
+        .getOrElse { Typeface.DEFAULT }
     }
-    else ->
-      if (path.isNotEmpty()) {
-        runCatching { Typeface.createFromFile(path) }.getOrElse { Typeface.DEFAULT }
-      } else {
-        Typeface.DEFAULT
-      }
+    return runCatching { Typeface.createFromFile(path) }.getOrElse { Typeface.DEFAULT }
   }
 
   fun enqueueLine(line: String) {

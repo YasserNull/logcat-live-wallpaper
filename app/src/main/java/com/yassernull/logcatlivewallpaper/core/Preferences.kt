@@ -59,7 +59,7 @@ object Preferences {
     val wallpaperVideoName: String = "",
   )
 
-  const val DEFAULT_LOGCAT_COMMAND = "logcat -c && logcat -v tag"
+  const val DEFAULT_LOGCAT_COMMAND = "logcat -v tag"
   const val SCROLL_MODE_SMOOTH = "smooth"
   const val SCROLL_MODE_TERMINAL = "terminal"
   const val SCROLL_DIR_BOTTOM_UP = "bottom_up"

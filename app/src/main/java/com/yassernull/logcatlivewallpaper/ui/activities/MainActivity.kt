@@ -147,17 +147,37 @@ class MainActivity : ComponentActivity() {
   }
 
   private fun setWallpaper() {
-    val intent =
+    val liveIntent =
       Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
         putExtra(
           WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
           ComponentName(this@MainActivity, LogCatWallpaperService::class.java),
         )
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       }
-    runCatching { startActivity(intent) }
-      .onFailure {
-        startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
-      }
+    val launched =
+      runCatching { startActivity(liveIntent) }.isSuccess ||
+        runCatching {
+          startActivity(
+            Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER).apply {
+              addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            },
+          )
+        }.isSuccess ||
+        runCatching {
+          startActivity(
+            Intent(Intent.ACTION_SET_WALLPAPER).apply {
+              addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            },
+          )
+        }.isSuccess
+    if (!launched) {
+      android.widget.Toast.makeText(
+        this,
+        "Unable to open wallpaper picker on this device",
+        android.widget.Toast.LENGTH_LONG,
+      ).show()
+    }
   }
 
   private fun openSourceCode() {
@@ -490,7 +510,13 @@ private class LogCatPreviewView(
           return@Thread
         }
         try {
-          val handle = PermissionManager.startLogcat(context) ?: return@Thread
+          val handle = PermissionManager.startLogcat(context)
+          if (handle == null) {
+            renderer.enqueueLine("E/LogCatWallpaper: Unable to start logcat reader.")
+            renderer.enqueueLine("I/LogCatWallpaper: Check Shizuku / Root in Settings,")
+            renderer.enqueueLine("I/LogCatWallpaper: or enable Demo Boot Stream Mode.")
+            return@Thread
+          }
           logcatHandle = handle
           val reader = BufferedReader(InputStreamReader(handle.inputStream))
           var line: String? = null
@@ -501,7 +527,11 @@ private class LogCatPreviewView(
               }
             }
           }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+          if (running) {
+            renderer.enqueueLine("E/LogCatWallpaper: ${e.message ?: "Logcat error"}")
+            renderer.enqueueLine("I/LogCatWallpaper: Open Settings -> Advanced -> Permission")
+          }
         }
       }.apply {
         isDaemon = true
