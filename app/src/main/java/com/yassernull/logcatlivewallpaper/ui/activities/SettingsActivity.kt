@@ -38,6 +38,7 @@ import com.yassernull.logcatlivewallpaper.core.LogCatRenderer
 import com.yassernull.logcatlivewallpaper.core.PermissionManager
 import com.yassernull.logcatlivewallpaper.core.Preferences
 import com.yassernull.logcatlivewallpaper.core.SettingsBackup
+import com.yassernull.logcatlivewallpaper.ui.components.EffectsAndControlsSection
 import com.yassernull.logcatlivewallpaper.ui.dialogs.ColorPickerDialog
 import com.yassernull.logcatlivewallpaper.ui.dialogs.CommandEditorDialog
 import com.yassernull.logcatlivewallpaper.ui.dialogs.FontPickerDialog
@@ -118,6 +119,18 @@ class SettingsActivity : ComponentActivity() {
     var textShadow by remember { mutableStateOf(current.textShadow) }
     var edgeFade by remember { mutableStateOf(current.edgeFade) }
     var fadeInLines by remember { mutableStateOf(current.fadeInLines) }
+    var crtScanlines by remember { mutableStateOf(current.crtScanlines) }
+    var vignette by remember { mutableStateOf(current.vignette) }
+    var showCursor by remember { mutableStateOf(current.showCursor) }
+    var showHeader by remember { mutableStateOf(current.showHeader) }
+    var syntaxHighlight by remember { mutableStateOf(current.syntaxHighlight) }
+    var scrollDirection by remember { mutableStateOf(current.scrollDirection) }
+    var textAlign by remember { mutableStateOf(current.textAlign) }
+    var horizontalPaddingDp by remember { mutableFloatStateOf(current.horizontalPaddingDp) }
+    var visibleLevels by remember { mutableStateOf(current.visibleLevels) }
+    var demoMode by remember { mutableStateOf(current.demoMode) }
+    var doubleTapAction by remember { mutableStateOf(current.doubleTapAction) }
+    var pauseOnBatterySaver by remember { mutableStateOf(current.pauseOnBatterySaver) }
     var logcatCommand by remember { mutableStateOf(current.logcatCommand) }
     var permission by remember { mutableStateOf(current.permission) }
     var backgroundColor by remember { mutableStateOf(current.backgroundColor) }
@@ -185,6 +198,18 @@ class SettingsActivity : ComponentActivity() {
         textShadow = textShadow,
         edgeFade = edgeFade,
         fadeInLines = fadeInLines,
+        crtScanlines = crtScanlines,
+        vignette = vignette,
+        showCursor = showCursor,
+        showHeader = showHeader,
+        syntaxHighlight = syntaxHighlight,
+        scrollDirection = scrollDirection,
+        textAlign = textAlign,
+        horizontalPaddingDp = horizontalPaddingDp,
+        visibleLevels = visibleLevels,
+        demoMode = demoMode,
+        doubleTapAction = doubleTapAction,
+        pauseOnBatterySaver = pauseOnBatterySaver,
         logcatCommand = logcatCommand,
         permission = permission,
         backgroundColor = backgroundColor,
@@ -228,6 +253,18 @@ class SettingsActivity : ComponentActivity() {
       textShadow = imported.textShadow
       edgeFade = imported.edgeFade
       fadeInLines = imported.fadeInLines
+      crtScanlines = imported.crtScanlines
+      vignette = imported.vignette
+      showCursor = imported.showCursor
+      showHeader = imported.showHeader
+      syntaxHighlight = imported.syntaxHighlight
+      scrollDirection = imported.scrollDirection
+      textAlign = imported.textAlign
+      horizontalPaddingDp = imported.horizontalPaddingDp
+      visibleLevels = imported.visibleLevels
+      demoMode = imported.demoMode
+      doubleTapAction = imported.doubleTapAction
+      pauseOnBatterySaver = imported.pauseOnBatterySaver
       logcatCommand = imported.logcatCommand
       permission = imported.permission
       backgroundColor = imported.backgroundColor
@@ -1051,6 +1088,69 @@ class SettingsActivity : ComponentActivity() {
               }
             }
           }
+
+          EffectsAndControlsSection(
+            crtScanlines = crtScanlines,
+            vignette = vignette,
+            showCursor = showCursor,
+            showHeader = showHeader,
+            syntaxHighlight = syntaxHighlight,
+            scrollDirection = scrollDirection,
+            textAlign = textAlign,
+            horizontalPaddingDp = horizontalPaddingDp,
+            visibleLevels = visibleLevels,
+            demoMode = demoMode,
+            doubleTapAction = doubleTapAction,
+            pauseOnBatterySaver = pauseOnBatterySaver,
+            onCrtScanlinesChanged = {
+              crtScanlines = it
+              saveSettings()
+            },
+            onVignetteChanged = {
+              vignette = it
+              saveSettings()
+            },
+            onShowCursorChanged = {
+              showCursor = it
+              saveSettings()
+            },
+            onShowHeaderChanged = {
+              showHeader = it
+              saveSettings()
+            },
+            onSyntaxHighlightChanged = {
+              syntaxHighlight = it
+              saveSettings()
+            },
+            onScrollDirectionChanged = {
+              scrollDirection = it
+              saveSettings()
+            },
+            onTextAlignChanged = {
+              textAlign = it
+              saveSettings()
+            },
+            onHorizontalPaddingChanged = {
+              horizontalPaddingDp = it
+              saveSettings()
+            },
+            onVisibleLevelsChanged = {
+              visibleLevels = it
+              saveSettings()
+            },
+            onDemoModeChanged = {
+              demoMode = it
+              saveSettings()
+            },
+            onDoubleTapActionChanged = {
+              doubleTapAction = it
+              saveSettings()
+            },
+            onPauseOnBatterySaverChanged = {
+              pauseOnBatterySaver = it
+              saveSettings()
+            },
+          )
 
           SectionHeader(stringResource(R.string.settings_section_advanced))
           Column {

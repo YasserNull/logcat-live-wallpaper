@@ -219,6 +219,27 @@ class MainActivity : ComponentActivity() {
             fontSize = 18.sp,
           )
         }
+        val activeSettings = remember { mutableStateOf(Preferences.getSettings(this@MainActivity)) }
+        DisposableEffect(Unit) {
+          val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            activeSettings.value = Preferences.getSettings(this@MainActivity)
+          }
+          Preferences.observer(this@MainActivity).registerOnSharedPreferenceChangeListener(listener)
+          onDispose {
+            Preferences.observer(this@MainActivity).unregisterOnSharedPreferenceChangeListener(listener)
+          }
+        }
+        val statusLabel = when {
+          activeSettings.value.demoMode -> "Demo"
+          activeSettings.value.permission == "shizuku" -> "Shizuku"
+          activeSettings.value.permission == "root" -> "Root"
+          else -> "Limited"
+        }
+        AssistChip(
+          onClick = onSettingsClick,
+          label = { Text(statusLabel, fontSize = 11.sp) },
+          modifier = Modifier.padding(end = 4.dp),
+        )
         Box {
           IconButton(onClick = { showMenu = true }) {
             Icon(Icons.Default.MoreVert, contentDescription = "Menu")
@@ -455,8 +476,19 @@ private class LogCatPreviewView(
   }
 
   private fun startLogcatReader() {
+    val useDemo = Preferences.getSettings(context).demoMode
     readerThread =
       Thread {
+        if (useDemo) {
+          try {
+            while (running && Preferences.getSettings(context).demoMode) {
+              renderer.enqueueLine(com.yassernull.logcatlivewallpaper.core.DemoLogGenerator.nextLine())
+              Thread.sleep(450L)
+            }
+          } catch (_: InterruptedException) {
+          }
+          return@Thread
+        }
         try {
           val handle = PermissionManager.startLogcat(context) ?: return@Thread
           logcatHandle = handle
@@ -527,7 +559,7 @@ private class LogCatPreviewView(
         setupViews(settings.wallpaperVideo)
       }
     }
-    if (key == "permission" || key == "logcat_command") {
+    if (key == "permission" || key == "logcat_command" || key == "demo_mode") {
       stopLogcatReader()
       renderer.clear()
       startLogcatReader()

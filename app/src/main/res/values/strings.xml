@@ -88,4 +88,26 @@
     <string name="settings_reset_all_summary">Restore default appearance and options</string>
     <string name="settings_reset_all_confirm">Reset all settings to defaults? Your selected media files will stay intact.</string>
     <string name="command_presets_label">Presets</string>
+    <string name="settings_section_effects">Effects &amp; Layout</string>
+    <string name="settings_crt_scanlines">CRT Scanlines</string>
+    <string name="settings_vignette">Vignette Overlay</string>
+    <string name="settings_show_cursor">Blinking Terminal Cursor</string>
+    <string name="settings_show_header">Terminal Header Bar</string>
+    <string name="settings_syntax_highlight">Syntax Highlighting</string>
+    <string name="settings_scroll_direction">Scroll Direction</string>
+    <string name="scroll_dir_bottom_up">Bottom-up (classic)</string>
+    <string name="scroll_dir_top_down">Top-down (waterfall)</string>
+    <string name="settings_text_align">Text Alignment</string>
+    <string name="text_align_left">Left</string>
+    <string name="text_align_center">Center</string>
+    <string name="text_align_right">Right</string>
+    <string name="settings_horizontal_padding">Horizontal Padding: %ddp</string>
+    <string name="settings_visible_levels">Visible Log Levels</string>
+    <string name="settings_demo_mode">Demo Boot Stream Mode</string>
+    <string name="settings_double_tap_action">Double-Tap Gesture</string>
+    <string name="double_tap_none">None</string>
+    <string name="double_tap_pause">Pause / Resume</string>
+    <string name="double_tap_clear">Clear screen</string>
+    <string name="double_tap_next_theme">Cycle theme preset</string>
+    <string name="settings_pause_on_battery_saver">Pause on Battery Saver</string>
 </resources>

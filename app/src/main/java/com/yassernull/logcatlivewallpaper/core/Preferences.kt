@@ -26,6 +26,18 @@ object Preferences {
     val textShadow: Boolean = false,
     val edgeFade: Boolean = true,
     val fadeInLines: Boolean = true,
+    val crtScanlines: Boolean = false,
+    val vignette: Boolean = false,
+    val showCursor: Boolean = false,
+    val showHeader: Boolean = false,
+    val syntaxHighlight: Boolean = false,
+    val scrollDirection: String = SCROLL_DIR_BOTTOM_UP,
+    val textAlign: String = TEXT_ALIGN_LEFT,
+    val horizontalPaddingDp: Float = 8f,
+    val visibleLevels: String = ALL_LOG_LEVELS,
+    val demoMode: Boolean = false,
+    val doubleTapAction: String = DOUBLE_TAP_PAUSE,
+    val pauseOnBatterySaver: Boolean = true,
     val logcatCommand: String = DEFAULT_LOGCAT_COMMAND,
     val permission: String = "none",
     val backgroundColor: String = "#FF000000",
@@ -50,6 +62,16 @@ object Preferences {
   const val DEFAULT_LOGCAT_COMMAND = "logcat -c && logcat -v tag"
   const val SCROLL_MODE_SMOOTH = "smooth"
   const val SCROLL_MODE_TERMINAL = "terminal"
+  const val SCROLL_DIR_BOTTOM_UP = "bottom_up"
+  const val SCROLL_DIR_TOP_DOWN = "top_down"
+  const val TEXT_ALIGN_LEFT = "left"
+  const val TEXT_ALIGN_CENTER = "center"
+  const val TEXT_ALIGN_RIGHT = "right"
+  const val DOUBLE_TAP_NONE = "none"
+  const val DOUBLE_TAP_PAUSE = "pause"
+  const val DOUBLE_TAP_CLEAR = "clear"
+  const val DOUBLE_TAP_NEXT_THEME = "next_theme"
+  const val ALL_LOG_LEVELS = "VDIWEFS"
   const val FONT_CGA = "__cga__"
   const val FONT_DEFAULT = "__default__"
   const val FONT_UBUNTU = "__ubuntu__"
@@ -98,6 +120,27 @@ object Preferences {
       textShadow = prefs.getBoolean("text_shadow", false),
       edgeFade = prefs.getBoolean("edge_fade", true),
       fadeInLines = prefs.getBoolean("fade_in_lines", true),
+      crtScanlines = prefs.getBoolean("crt_scanlines", false),
+      vignette = prefs.getBoolean("vignette", false),
+      showCursor = prefs.getBoolean("show_cursor", false),
+      showHeader = prefs.getBoolean("show_header", false),
+      syntaxHighlight = prefs.getBoolean("syntax_highlight", false),
+      scrollDirection = prefs.getString("scroll_direction", SCROLL_DIR_BOTTOM_UP)
+        ?.takeIf { it == SCROLL_DIR_BOTTOM_UP || it == SCROLL_DIR_TOP_DOWN } ?: SCROLL_DIR_BOTTOM_UP,
+      textAlign = prefs.getString("text_align", TEXT_ALIGN_LEFT)
+        ?.takeIf { it == TEXT_ALIGN_LEFT || it == TEXT_ALIGN_CENTER || it == TEXT_ALIGN_RIGHT } ?: TEXT_ALIGN_LEFT,
+      horizontalPaddingDp = prefs.getFloat("horizontal_padding_dp", 8f).coerceIn(0f, 48f),
+      visibleLevels = (prefs.getString("visible_levels", ALL_LOG_LEVELS) ?: ALL_LOG_LEVELS)
+        .filter { LogLineParser.isPriorityChar(it) }.ifEmpty { ALL_LOG_LEVELS },
+      demoMode = prefs.getBoolean("demo_mode", false),
+      doubleTapAction = prefs.getString("double_tap_action", DOUBLE_TAP_PAUSE)
+        ?.takeIf {
+          it == DOUBLE_TAP_NONE ||
+            it == DOUBLE_TAP_PAUSE ||
+            it == DOUBLE_TAP_CLEAR ||
+            it == DOUBLE_TAP_NEXT_THEME
+        } ?: DOUBLE_TAP_PAUSE,
+      pauseOnBatterySaver = prefs.getBoolean("pause_on_battery_saver", true),
       logcatCommand = command,
       permission = prefs.getString("permission", null) ?: prefs.getString("permission_method", "none") ?: "none",
       backgroundColor = prefs.getString("background_color", "#FF000000") ?: "#FF000000",
@@ -148,6 +191,18 @@ object Preferences {
       .putBoolean("text_shadow", settings.textShadow)
       .putBoolean("edge_fade", settings.edgeFade)
       .putBoolean("fade_in_lines", settings.fadeInLines)
+      .putBoolean("crt_scanlines", settings.crtScanlines)
+      .putBoolean("vignette", settings.vignette)
+      .putBoolean("show_cursor", settings.showCursor)
+      .putBoolean("show_header", settings.showHeader)
+      .putBoolean("syntax_highlight", settings.syntaxHighlight)
+      .putString("scroll_direction", settings.scrollDirection)
+      .putString("text_align", settings.textAlign)
+      .putFloat("horizontal_padding_dp", settings.horizontalPaddingDp)
+      .putString("visible_levels", settings.visibleLevels)
+      .putBoolean("demo_mode", settings.demoMode)
+      .putString("double_tap_action", settings.doubleTapAction)
+      .putBoolean("pause_on_battery_saver", settings.pauseOnBatterySaver)
       .putString("logcat_command", settings.logcatCommand)
       .putString("permission", settings.permission)
       .remove("permission_method")

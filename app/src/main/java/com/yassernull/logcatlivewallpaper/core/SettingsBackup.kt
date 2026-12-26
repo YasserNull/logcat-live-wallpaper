@@ -35,6 +35,18 @@ object SettingsBackup {
       appendLine("  \"text_shadow\": ${settings.textShadow},")
       appendLine("  \"edge_fade\": ${settings.edgeFade},")
       appendLine("  \"fade_in_lines\": ${settings.fadeInLines},")
+      appendLine("  \"crt_scanlines\": ${settings.crtScanlines},")
+      appendLine("  \"vignette\": ${settings.vignette},")
+      appendLine("  \"show_cursor\": ${settings.showCursor},")
+      appendLine("  \"show_header\": ${settings.showHeader},")
+      appendLine("  \"syntax_highlight\": ${settings.syntaxHighlight},")
+      appendLine("  \"scroll_direction\": ${jsonString(settings.scrollDirection)},")
+      appendLine("  \"text_align\": ${jsonString(settings.textAlign)},")
+      appendLine("  \"horizontal_padding_dp\": ${settings.horizontalPaddingDp},")
+      appendLine("  \"visible_levels\": ${jsonString(settings.visibleLevels)},")
+      appendLine("  \"demo_mode\": ${settings.demoMode},")
+      appendLine("  \"double_tap_action\": ${jsonString(settings.doubleTapAction)},")
+      appendLine("  \"pause_on_battery_saver\": ${settings.pauseOnBatterySaver},")
       appendLine("  \"logcat_command\": ${jsonString(settings.logcatCommand)},")
       appendLine("  \"permission\": ${jsonString(settings.permission)},")
       appendLine("  \"background_color\": ${jsonString(settings.backgroundColor)},")
@@ -92,6 +104,38 @@ object SettingsBackup {
     val rawFps = map.int("target_fps")
     val resolvedFps = if (rawFps != null && rawFps in listOf(0, 30, 60, 90, 120)) rawFps else base.targetFps
 
+    val scrollDirRaw = map.string("scroll_direction")
+    val resolvedScrollDir = when (scrollDirRaw) {
+      Preferences.SCROLL_DIR_BOTTOM_UP,
+      Preferences.SCROLL_DIR_TOP_DOWN,
+      -> scrollDirRaw
+      else -> base.scrollDirection
+    }
+
+    val textAlignRaw = map.string("text_align")
+    val resolvedTextAlign = when (textAlignRaw) {
+      Preferences.TEXT_ALIGN_LEFT,
+      Preferences.TEXT_ALIGN_CENTER,
+      Preferences.TEXT_ALIGN_RIGHT,
+      -> textAlignRaw
+      else -> base.textAlign
+    }
+
+    val doubleTapRaw = map.string("double_tap_action")
+    val resolvedDoubleTap = when (doubleTapRaw) {
+      Preferences.DOUBLE_TAP_NONE,
+      Preferences.DOUBLE_TAP_PAUSE,
+      Preferences.DOUBLE_TAP_CLEAR,
+      Preferences.DOUBLE_TAP_NEXT_THEME,
+      -> doubleTapRaw
+      else -> base.doubleTapAction
+    }
+
+    val resolvedLevels = map.string("visible_levels")
+      ?.filter { LogLineParser.isPriorityChar(it) }
+      ?.ifEmpty { Preferences.ALL_LOG_LEVELS }
+      ?: base.visibleLevels
+
     return base.copy(
       scrollSpeed = map.float("scroll_speed")?.coerceIn(0.5f, 50.0f) ?: base.scrollSpeed,
       scrollMode = resolvedScrollMode,
@@ -110,6 +154,18 @@ object SettingsBackup {
       textShadow = map.boolean("text_shadow") ?: base.textShadow,
       edgeFade = map.boolean("edge_fade") ?: base.edgeFade,
       fadeInLines = map.boolean("fade_in_lines") ?: base.fadeInLines,
+      crtScanlines = map.boolean("crt_scanlines") ?: base.crtScanlines,
+      vignette = map.boolean("vignette") ?: base.vignette,
+      showCursor = map.boolean("show_cursor") ?: base.showCursor,
+      showHeader = map.boolean("show_header") ?: base.showHeader,
+      syntaxHighlight = map.boolean("syntax_highlight") ?: base.syntaxHighlight,
+      scrollDirection = resolvedScrollDir,
+      textAlign = resolvedTextAlign,
+      horizontalPaddingDp = map.float("horizontal_padding_dp")?.coerceIn(0f, 48f) ?: base.horizontalPaddingDp,
+      visibleLevels = resolvedLevels,
+      demoMode = map.boolean("demo_mode") ?: base.demoMode,
+      doubleTapAction = resolvedDoubleTap,
+      pauseOnBatterySaver = map.boolean("pause_on_battery_saver") ?: base.pauseOnBatterySaver,
       logcatCommand = map.string("logcat_command")?.ifBlank { Preferences.DEFAULT_LOGCAT_COMMAND }
         ?: base.logcatCommand,
       permission = resolvedPermission,

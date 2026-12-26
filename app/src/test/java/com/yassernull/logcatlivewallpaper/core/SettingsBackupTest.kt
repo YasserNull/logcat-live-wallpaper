@@ -26,6 +26,18 @@ class SettingsBackupTest {
       textShadow = true,
       edgeFade = false,
       fadeInLines = false,
+      crtScanlines = true,
+      vignette = true,
+      showCursor = true,
+      showHeader = true,
+      syntaxHighlight = true,
+      scrollDirection = Preferences.SCROLL_DIR_TOP_DOWN,
+      textAlign = Preferences.TEXT_ALIGN_CENTER,
+      horizontalPaddingDp = 20f,
+      visibleLevels = "IWEF",
+      demoMode = true,
+      doubleTapAction = Preferences.DOUBLE_TAP_NEXT_THEME,
+      pauseOnBatterySaver = false,
       logcatCommand = "logcat -v \"brief\" | grep \\\"err\\\"\n",
       permission = "shizuku",
       backgroundColor = "#FF112233",
@@ -63,6 +75,18 @@ class SettingsBackupTest {
     assertEquals(original.textShadow, restored.textShadow)
     assertEquals(original.edgeFade, restored.edgeFade)
     assertEquals(original.fadeInLines, restored.fadeInLines)
+    assertEquals(original.crtScanlines, restored.crtScanlines)
+    assertEquals(original.vignette, restored.vignette)
+    assertEquals(original.showCursor, restored.showCursor)
+    assertEquals(original.showHeader, restored.showHeader)
+    assertEquals(original.syntaxHighlight, restored.syntaxHighlight)
+    assertEquals(original.scrollDirection, restored.scrollDirection)
+    assertEquals(original.textAlign, restored.textAlign)
+    assertEquals(original.horizontalPaddingDp, restored.horizontalPaddingDp, 0.001f)
+    assertEquals(original.visibleLevels, restored.visibleLevels)
+    assertEquals(original.demoMode, restored.demoMode)
+    assertEquals(original.doubleTapAction, restored.doubleTapAction)
+    assertEquals(original.pauseOnBatterySaver, restored.pauseOnBatterySaver)
     assertEquals(original.logcatCommand, restored.logcatCommand)
     assertEquals(original.permission, restored.permission)
     assertEquals(original.backgroundColor, restored.backgroundColor)

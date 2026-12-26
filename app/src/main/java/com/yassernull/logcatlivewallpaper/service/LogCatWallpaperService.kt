@@ -3,16 +3,24 @@
  */
 package com.yassernull.logcatlivewallpaper.service
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.os.PowerManager
 import android.service.wallpaper.WallpaperService
 import android.view.Choreographer
+import android.view.GestureDetector
+import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.WindowManager
+import com.yassernull.logcatlivewallpaper.core.DemoLogGenerator
 import com.yassernull.logcatlivewallpaper.core.LogCatRenderer
 import com.yassernull.logcatlivewallpaper.core.PermissionManager
 import com.yassernull.logcatlivewallpaper.core.Preferences
+import com.yassernull.logcatlivewallpaper.core.ThemePresets
 import java.io.BufferedReader
 import java.io.InputStreamReader
 
@@ -41,6 +49,29 @@ class LogCatWallpaperService : WallpaperService() {
     private val idleCheckDelayMs = 120L
 
     @Volatile
+    private var batterySaverActive = false
+
+    @Volatile
+    private var userPaused = false
+    private var themeCycleIndex = 0
+
+    private val powerSaveReceiver = object : BroadcastReceiver() {
+      override fun onReceive(context: Context?, intent: Intent?) {
+        updateBatterySaverState()
+      }
+    }
+
+    private val gestureDetector = GestureDetector(
+      this@LogCatWallpaperService,
+      object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDoubleTap(e: MotionEvent): Boolean {
+          handleDoubleTap()
+          return true
+        }
+      },
+    )
+
+    @Volatile
     private var running = false
 
     @Volatile
@@ -55,6 +86,8 @@ class LogCatWallpaperService : WallpaperService() {
               if (readerThread?.isAlive != true) {
                 startLogcatReader()
               }
+              val effectivePaused = userPaused || (batterySaverActive && currentSettings.pauseOnBatterySaver)
+              renderer.isPaused = effectivePaused
               val targetFps = currentSettings.targetFps
               if (targetFps > 0 && lastDrawnFrameNanos > 0L) {
                 val minFrameIntervalNanos = 1_000_000_000L / targetFps
@@ -65,7 +98,7 @@ class LogCatWallpaperService : WallpaperService() {
               lastDrawnFrameNanos = frameTimeNanos
               if (currentSettings.wallpaperVideo.isNotEmpty()) {
                 videoOverlayRenderer?.drawFrame(frameTimeNanos)
-                needsRedraw = true
+                needsRedraw = !effectivePaused
               } else {
                 needsRedraw = drawCanvasFrame(frameTimeNanos) || renderer.hasAnimatedBackground()
               }
@@ -85,14 +118,63 @@ class LogCatWallpaperService : WallpaperService() {
 
     override fun onCreate(holder: SurfaceHolder) {
       super.onCreate(holder)
+      setTouchEventsEnabled(true)
       currentSettings = Preferences.getSettings(this@LogCatWallpaperService)
       renderer.updateSettings(currentSettings)
       Preferences.observer(this@LogCatWallpaperService).registerOnSharedPreferenceChangeListener(this)
+      runCatching {
+        registerReceiver(powerSaveReceiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
+      }
+      updateBatterySaverState()
       cachedMaxRefreshRate = queryMaxDisplayRefreshRate()
       running = true
       startLogcatReader(force = true)
       if (isVisible) {
         showWallpaper()
+      }
+    }
+
+    override fun onTouchEvent(event: MotionEvent?) {
+      if (event != null) {
+        gestureDetector.onTouchEvent(event)
+      }
+      super.onTouchEvent(event)
+    }
+
+    private fun handleDoubleTap() {
+      when (currentSettings.doubleTapAction) {
+        Preferences.DOUBLE_TAP_PAUSE -> {
+          userPaused = !userPaused
+          renderer.isPaused = userPaused || (batterySaverActive && currentSettings.pauseOnBatterySaver)
+          scheduleImmediateFrame()
+        }
+        Preferences.DOUBLE_TAP_CLEAR -> {
+          renderer.clear()
+          scheduleImmediateFrame()
+        }
+        Preferences.DOUBLE_TAP_NEXT_THEME -> {
+          val presets = ThemePresets.all
+          if (presets.isNotEmpty()) {
+            themeCycleIndex = (themeCycleIndex + 1) % presets.size
+            val next = presets[themeCycleIndex].applyTo(currentSettings)
+            Preferences.saveSettings(this@LogCatWallpaperService, next)
+          }
+        }
+        else -> Unit
+      }
+    }
+
+    private fun updateBatterySaverState() {
+      val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+      batterySaverActive = pm?.isPowerSaveMode == true
+      renderer.isPaused = userPaused || (batterySaverActive && currentSettings.pauseOnBatterySaver)
+      scheduleImmediateFrame()
+    }
+
+    private fun scheduleImmediateFrame() {
+      if (visible && running) {
+        Choreographer.getInstance().removeFrameCallback(frameCallback)
+        Choreographer.getInstance().postFrameCallback(frameCallback)
       }
     }
 
@@ -108,6 +190,7 @@ class LogCatWallpaperService : WallpaperService() {
     override fun onDestroy() {
       running = false
       Preferences.observer(this@LogCatWallpaperService).unregisterOnSharedPreferenceChangeListener(this)
+      runCatching { unregisterReceiver(powerSaveReceiver) }
       Choreographer.getInstance().removeFrameCallback(frameCallback)
       releaseVideoRenderer()
       stopLogcatReader()
@@ -132,15 +215,15 @@ class LogCatWallpaperService : WallpaperService() {
         }
         return
       }
-      if (key == "permission" || key == "logcat_command") {
+      if (key == "permission" || key == "logcat_command" || key == "demo_mode") {
         stopLogcatReader()
         renderer.clear()
         startLogcatReader(force = true)
       }
-      if (visible && running) {
-        Choreographer.getInstance().removeFrameCallback(frameCallback)
-        Choreographer.getInstance().postFrameCallback(frameCallback)
+      if (key == "pause_on_battery_saver") {
+        updateBatterySaverState()
       }
+      scheduleImmediateFrame()
     }
 
     override fun onSurfaceChanged(
@@ -255,8 +338,21 @@ class LogCatWallpaperService : WallpaperService() {
       val now = System.currentTimeMillis()
       if (!force && now - lastReaderStartMs < readerRestartBackoffMs) return
       lastReaderStartMs = now
+      val useDemo = currentSettings.demoMode
       readerThread =
         Thread {
+          if (useDemo) {
+            try {
+              while (running && currentSettings.demoMode) {
+                if (visible && !renderer.isPaused) {
+                  renderer.enqueueLine(DemoLogGenerator.nextLine())
+                }
+                Thread.sleep(450L)
+              }
+            } catch (_: InterruptedException) {
+            }
+            return@Thread
+          }
           try {
             val handle = PermissionManager.startLogcat(this@LogCatWallpaperService) ?: return@Thread
             logcatHandle = handle
@@ -278,7 +374,7 @@ class LogCatWallpaperService : WallpaperService() {
             }
           }
         }.apply {
-          name = "LogcatReaderThread"
+          name = if (useDemo) "DemoLogThread" else "LogcatReaderThread"
           isDaemon = true
           start()
         }
